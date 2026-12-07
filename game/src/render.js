@@ -144,18 +144,13 @@ backdrop.onload = () => { backdropReady = true; };
 // Sprite registry: files the main chat drops into game/assets/sprites/.
 // Missing files simply leave the calibration placeholder in place.
 const SPRITES = {};
-// The painted ball inside tiger.png sits at this fraction of the image
-// (measured from the sprite sheet) — the compositor pins it to the
-// gameplay ball so the tiger truly carries it.
-const TIGER_BALL_AX = 0.888;
-const TIGER_BALL_AY = 0.780;
 function loadSprite(key, file) {
   const img = new Image();
   img.src = 'assets/sprites/' + file;
   SPRITES[key] = { img, ready: false };
   img.onload = () => { SPRITES[key].ready = true; };
 }
-loadSprite('tiger', 'tiger.png');
+loadSprite('tiger-head', 'tiger-head.png');
 // Per-player keys are tried in order: "<team>-<num>", "<team>-keeper",
 // "<team>-player". First ready sprite wins.
 for (const team of ['home', 'away']) {
@@ -270,24 +265,28 @@ function drawBall(ctx, g) {
   ctx.beginPath();
   ctx.ellipse(sx, syGround + 2, r * 0.95, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Tiger Curve: when the jurus flies and the tiger sprite is present,
-  // the tiger IS the ball carrier — its painted ball sits exactly on
-  // the ball's position (anchor measured from the sprite sheet), and
-  // the plain ball is not drawn.
-  const tiger = SPRITES.tiger;
-  if (b.jurus && tiger && tiger.ready) {
-    const img = tiger.img;
-    const th = spriteHeight(b.y) * 2.6;
+  // Tiger Curve (Ndoro's ruling): the jurus is the BALL wrapped in a
+  // fire aura with a tiger's head — an effect riding the curving ball,
+  // never a separate creature. Aura glow, then the painted head, then
+  // the ball itself in front of the jaws.
+  const head = SPRITES['tiger-head'];
+  if (b.jurus && head && head.ready) {
+    const img = head.img;
+    const th = spriteHeight(b.y) * 1.9;
     const tw = th * (img.width / img.height);
     const flip = b.vx >= 0 ? 1 : -1;
-    const ax = flip > 0 ? TIGER_BALL_AX : 1 - TIGER_BALL_AX;
+    const aura = ctx.createRadialGradient(sx, sy, r, sx, sy, th * 0.95);
+    aura.addColorStop(0, 'rgba(255,150,40,0.55)');
+    aura.addColorStop(0.55, 'rgba(255,80,20,0.30)');
+    aura.addColorStop(1, 'rgba(255,60,10,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(sx, sy, th * 0.95, 0, Math.PI * 2); ctx.fill();
     ctx.save();
-    ctx.translate(sx, sy);
+    ctx.translate(sx, sy - th * 0.08);
     ctx.rotate(clamp(b.vy * 0.0003, -0.12, 0.12));
     ctx.scale(flip, 1);
-    ctx.drawImage(img, -ax * tw, -TIGER_BALL_AY * th, tw, th);
+    ctx.drawImage(img, -tw / 2, -th / 2, tw, th);
     ctx.restore();
-    return;
   }
   ctx.fillStyle = '#f7f4ec';
   ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();

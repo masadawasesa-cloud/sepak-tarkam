@@ -221,11 +221,13 @@ if (params.get('selftest')) {
   const log = (s) => report.push(s);
   kickOff();
   // Drive right toward the away goal, passing and shooting on the way.
-  // Synchronous: 150s of game time stepped at 60fps, so a headless dump
-  // can read the result without waiting on the animation loop.
+  // Synchronous: up to 300s of game time stepped at 60fps, so a headless
+  // dump can read the result without waiting on the animation loop.
+  // (The budget grew when Magnet Touch landed: a passing bot banks
+  // more stoppage now, so a full match runs longer than 150s.)
   const dt = 1 / 60;
   g.input.right = true;
-  for (let frame = 0; frame < 150 * 60; frame++) {
+  for (let frame = 0; frame < 300 * 60; frame++) {
     if (frame % 90 === 0) window.__tarkam.pass();
     if (frame === 300) window.__tarkam.shoot(1);
     if (frame === 420) window.__tarkam.trick(0);

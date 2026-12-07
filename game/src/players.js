@@ -2,7 +2,8 @@
 // tackles and the keepers. One job: who moves where, and who has the ball.
 import { PITCH_W, PITCH_H, ROSTER, GOAL_HALF } from './config.js';
 import { clamp, dist, range } from './random.js';
-import { loseBall } from './world.js';
+import { loseBall, addEvent, addFloat, showBanner } from './world.js';
+import { isSikut, isLicik, isPamer, ghostPanna } from './jurus.js';
 
 const HOME_ZONES = [
   { x: 70, y: 320 }, { x: 330, y: 320 }, { x: 620, y: 190 },
@@ -142,16 +143,28 @@ function updateOpponent(g, p, dt) {
   p.x += p.vx * dt; p.y += p.vy * dt;
   clampPitch(p);
   // Tackle: close in on the carrier and the ball can change hands.
+  // BRASS ELBOW: Si Tukang Sikut's shoulder duel NEVER loses — his
+  // tackles always win and leave the carrier stunned.
+  // GHOST PANNA: a steal by Si Licik also drains the stoppage bank.
   if (carrier && carrier.team === 'home' && p.tackleCd <= 0) {
     if (dist(p.x, p.y, carrier.x, carrier.y) < 40) {
       p.tackleCd = 1.4;
-      if (g.rng() < 0.5) {
+      const elbow = isSikut(p);
+      if (elbow || g.rng() < 0.5) {
         carrier.hasBall = false;
         g.ball.owner = p;
         p.hasBall = true;
         g.ball.x = p.x; g.ball.y = p.y;
         loseBall(g.world, 'tackled by ' + p.name);
         g.world.stats.tackles += 1;
+        if (elbow) {
+          carrier.stun = 0.9;
+          showBanner(g.world, 'BRASS ELBOW!', 'Si Tukang Sikut wins the shoulder duel — every time', 'bad', 1.6);
+          addFloat(g.world, p.x, p.y - 52, 'BRASS ELBOW!', '#ffd94a');
+          addEvent(g.world, 'BRASS ELBOW — SIKUT TAKES THE BALL');
+        } else if (isLicik(p)) {
+          ghostPanna(g, p.x, p.y, false);
+        }
       } else {
         carrier.stun = 0.35;
       }
@@ -216,6 +229,18 @@ function awayCarrierBrain(g, carrier, dt) {
   const dGoal = dist(carrier.x, carrier.y, goalX, goalY);
   const pressers = teamOf(g.players, 'home').filter((p) => p.pos !== 'keeper' && dist(p.x, p.y, carrier.x, carrier.y) < 90);
   carrier.passCd -= dt;
+  // GOLDEN BICYCLE — Si Pamer shoots from anywhere in the final third:
+  // a full bicycle kick, huge style, wilder aim than an honest shot.
+  if (isPamer(carrier) && dGoal < 430 && carrier.shootCd <= 0) {
+    carrier.shootCd = 3.8;
+    carrier.kickFlash = 0.35;
+    g.world.style += 4;
+    showBanner(g.world, 'GOLDEN BICYCLE!', 'Si Pamer attempts the impossible — from anywhere', 'jurus', 1.7);
+    addFloat(g.world, carrier.x, carrier.y - 52, 'GOLDEN BICYCLE!', '#ffd94a');
+    addEvent(g.world, 'GOLDEN BICYCLE — SI PAMER FLIES!');
+    g.shootBall(carrier, goalX, goalY + range(g.rng, -175, 175), 0.72, 0);
+    return;
+  }
   if (dGoal < 260 && carrier.shootCd <= 0) {
     carrier.shootCd = 3.4;
     g.shootBall(carrier, goalX, goalY + range(g.rng, -85, 85), 0.55, 0);
@@ -229,8 +254,11 @@ function awayCarrierBrain(g, carrier, dt) {
     return;
   }
   // Dribble up the pitch, weaving a little.
-  const weave = Math.sin(g.world.time * 1.7 + carrier.idx) * 40;
-  moveToward(carrier, goalX + 40, clamp(goalY + weave, 120, 520), carrier.speed * 0.85, dt);
+  // LIGHTNING HEEL: while Si Pelari's burst burns he runs one straight
+  // line at nearly double pace — no weave, no mercy.
+  const bursting = (carrier.burstT || 0) > 0;
+  const weave = bursting ? 0 : Math.sin(g.world.time * 1.7 + carrier.idx) * 40;
+  moveToward(carrier, goalX + 40, clamp(goalY + weave, 120, 520), carrier.speed * (bursting ? 1.75 : 0.85), dt);
   carrier.x += carrier.vx * dt; carrier.y += carrier.vy * dt;
   clampPitch(carrier);
 }

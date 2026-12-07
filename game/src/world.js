@@ -25,6 +25,8 @@ export function createWorld(seed) {
     endKind: null, // comeback | draw | loss
     frozen: false, // staged shots freeze the match
     time: 0,
+    brickWall: false, // Tembok's BRICK WALL armed (one guaranteed catch)
+    brickWallUsed: false, // ... spent until the chain drops and refills
   };
 }
 
@@ -49,6 +51,16 @@ export function showBanner(w, text, sub, kind, dur) {
   w.banner = { text, sub: sub || '', kind: kind || 'info', t: 0, dur: dur || 2.2 };
 }
 
+// BRICK WALL bookkeeping (Tembok's signature): a full meter arms one
+// guaranteed catch. It re-arms only after the chain has dropped below
+// full and been rebuilt — one wall per fill.
+function armBrickWall(w) {
+  if (w.chain >= JURUS_CHAIN && !w.brickWall && !w.brickWallUsed) {
+    w.brickWall = true;
+    addEvent(w, 'BRICK WALL ARMED — TEMBOK WAITS');
+  }
+}
+
 // A completed pass: +1 chain, +2s stoppage. The chain IS the time.
 export function completePass(w, x, y) {
   w.chain += 1;
@@ -58,6 +70,7 @@ export function completePass(w, x, y) {
   addFloat(w, x, y - 46, '+2s', '#7ee7ff');
   addFloat(w, x, y - 70, 'CHAIN x' + w.chain, '#ffd94a');
   addEvent(w, `PASS +2s — CHAIN x${w.chain}`);
+  armBrickWall(w);
 }
 
 // An IRON HEAD pass landing: still one pass of stoppage, but the chain
@@ -70,6 +83,7 @@ export function completeIronPass(w, x, y) {
   addFloat(w, x, y - 46, '+2s', '#7ee7ff');
   addFloat(w, x, y - 74, 'IRON HEAD +2 CHAIN', '#ffd94a');
   addEvent(w, `IRON HEAD +2 CHAIN — UNTOUCHABLE`);
+  armBrickWall(w);
 }
 
 // A trick that beat a defender: chain by its locked value.
@@ -81,6 +95,7 @@ export function completeTrick(w, trick, x, y) {
   addFloat(w, x, y - 52, `${trick.name} +${trick.chain}`, '#ffd94a');
   addEvent(w, `${trick.name} +${trick.chain} CHAIN`);
   if (jurusReady(w)) addEvent(w, 'JURUS READY — TIGER CURVE!');
+  armBrickWall(w);
 }
 
 // Losing the ball burns the whole chain.
@@ -142,6 +157,7 @@ export function tickClock(w, dt) {
 export function tickWorld(w, dt) {
   w.time += dt;
   w.phaseT += dt;
+  if (w.chain < JURUS_CHAIN) w.brickWallUsed = false; // the wall can re-arm on the next fill
   for (const f of w.floats) f.t += dt;
   w.floats = w.floats.filter((f) => f.t < f.dur);
   if (w.banner) {

@@ -3,6 +3,7 @@
 import { PITCH_W, PITCH_H, GOAL_HALF } from './config.js';
 import { clamp, dist } from './random.js';
 import { completePass, completeIronPass, loseBall, scoreGoal, addEvent, addFloat } from './world.js';
+import { brickWallCatch, ghostPanna, magnetTrap, magnetReception } from './jurus.js';
 
 export function createBall() {
   return {
@@ -82,7 +83,7 @@ export function shootBall(g, from, tx, ty, power, curve) {
 }
 
 function addTigerFloat(w, x, y) {
-  w.banner = { text: 'TIGER CURVE!', sub: 'The flaming tiger carries the ball home', kind: 'jurus', t: 0, dur: 1.6 };
+  w.banner = { text: 'TIGER CURVE!', sub: 'A tiger of fire rides the ball home', kind: 'jurus', t: 0, dur: 1.6 };
 }
 
 function keeperSaveCheck(g, b) {
@@ -179,6 +180,10 @@ export function updateBall(g, dt) {
     return;
   }
 
+  // BRICK WALL: with a full meter banked, Tembok catches one shot
+  // clean — no roll, no rebound — and launches the counter.
+  if (b.flying && b.vx < -200 && brickWallCatch(g, b)) return;
+
   // Tembok parries a shot on the home goal.
   if (b.flying && homeKeeperSaveCheck(g, b)) {
     parryBall(g, b, 1);
@@ -210,6 +215,9 @@ export function updateBall(g, dt) {
       if (t.team === 'home') {
         if (iron) completeIronPass(w, t.x, t.y);
         else completePass(w, t.x, t.y);
+        // MAGNET TOUCH: a pressured reception by Si Pengatur announces
+        // itself — his first touch never breaks the chain.
+        if (t.team === 'home' && t.num === 8) magnetReception(g, t);
       }
       else g.audio.kick(0.4);
     }
@@ -217,6 +225,22 @@ export function updateBall(g, dt) {
 
   // Loose ball pickup: nearest player within reach traps it.
   if (!b.owner && !b.target && Math.hypot(b.vx, b.vy) < 260) {
+    // MAGNET TOUCH: a loose ball near Si Pengatur snaps to his feet
+    // first — however it arrived, his touch never breaks the chain.
+    const pengatur = g.players.find((p) => p.team === 'home' && p.num === 8);
+    if (pengatur && pengatur.stun <= 0 && dist(pengatur.x, pengatur.y, b.x, b.y) < 80) {
+      const awayNear = Math.min(...g.players.filter((p) => p.team === 'away').map((p) => dist(p.x, p.y, b.x, b.y)));
+      if (dist(pengatur.x, pengatur.y, b.x, b.y) <= awayNear) {
+        const prev = g.players.find((p) => p.hasBall);
+        if (prev && prev !== pengatur) prev.hasBall = false;
+        b.owner = pengatur; pengatur.hasBall = true;
+        b.vx = 0; b.vy = 0; b.vz = 0; b.z = 0; b.flying = false;
+        // The name fires when the trap actually saved the ball from
+        // an opponent; an uncontested pickup stays quiet.
+        if (awayNear < 120) magnetTrap(g, pengatur);
+        return;
+      }
+    }
     let best = null, bd = 44;
     for (const p of g.players) {
       if (p.stun > 0) continue;
@@ -235,7 +259,8 @@ export function updateBall(g, dt) {
 
   // Interception: a defender stepping into a pass lane steals it mid-flight.
   // An IRON HEAD pass rides above the lanes — it cannot be cut out.
-  if (b.target && b.target.team === 'home' && !b.ironHead) {
+  // A pass to Si Pengatur cannot be cut out either: MAGNET TOUCH.
+  if (b.target && b.target.team === 'home' && !b.ironHead && !(b.target.num === 8)) {
     for (const p of g.players) {
       if (p.team !== 'away' || p.pos === 'keeper') continue;
       if (dist(p.x, p.y, b.x, b.y) < 30 && g.rng() < 0.22) {
@@ -243,6 +268,8 @@ export function updateBall(g, dt) {
         b.owner = p; p.hasBall = true;
         b.vx = 0; b.vy = 0; b.vz = 0; b.z = 0;
         loseBall(w, 'pass cut out by ' + p.name);
+        // GHOST PANNA: a steal by Si Licik also drains the bank.
+        if (p.num === 5) ghostPanna(g, p.x, p.y, true);
         break;
       }
     }
