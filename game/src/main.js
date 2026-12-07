@@ -10,6 +10,7 @@ import { createAudio } from './audio.js';
 import { render, createCamera, screenToWorld } from './render.js';
 import { drawHud, drawTitle, drawFulltime, drawPaused } from './hud.js';
 import { tryTrick, trickByKey, updateTrickCooldowns } from './tricks.js';
+import { tryIronHeadPass, updateJurus } from './jurus.js';
 import { applyShot, stateText } from './shots.js';
 
 const params = new URLSearchParams(location.search);
@@ -65,6 +66,8 @@ function bestPassTarget(p) {
 function doPass(p) {
   const target = bestPassTarget(p);
   if (!target) return;
+  // Kepala Besi launching it long plays his signature instead (dossier §10).
+  if (tryIronHeadPass(g, p, target)) return;
   passBall(g, p, target, false);
 }
 
@@ -151,6 +154,7 @@ function update(dt) {
   w.time += 0; // time advances in tickWorld
   handleSpace(dt);
   updateTrickCooldowns(g, dt);
+  updateJurus(g, dt);
   if (w.phase === 'play' && !g.paused) {
     updatePlayers(g, dt);
     updateBall(g, dt);

@@ -2,7 +2,7 @@
 // fence rebounds and goal detection. One job: where the ball goes.
 import { PITCH_W, PITCH_H, GOAL_HALF } from './config.js';
 import { clamp, dist } from './random.js';
-import { completePass, loseBall, scoreGoal } from './world.js';
+import { completePass, completeIronPass, loseBall, scoreGoal, addEvent, addFloat } from './world.js';
 
 export function createBall() {
   return {
@@ -109,6 +109,7 @@ function parryBall(g, b, dir) {
   b.vz = 200;
   b.flying = false;
   b.jurus = false;
+  b.ironHead = false;
   b.target = null;
   g.world.banner = { text: 'SAVED!', sub: 'The keeper got a glove to it.', kind: 'save', t: 0, dur: 1.8 };
   g.audio.save();
@@ -185,8 +186,14 @@ export function updateBall(g, dt) {
   }
 
   // Keeper save: the ball is parried away, the chain survives the shot.
+  // A normal shot stopped by Lonceng Besi is stopped by the IRON BELL —
+  // and the game says so. Only a full-meter jurus breaks it (above).
   if (b.flying && b.vx > 200 && keeperSaveCheck(g, b)) {
     parryBall(g, b, -1);
+    const keeper = g.players.find((p) => p.team === 'away' && p.pos === 'keeper');
+    g.world.banner = { text: 'IRON BELL!', sub: 'Lonceng Besi holds — only a full jurus breaks the bell', kind: 'save', t: 0, dur: 1.8 };
+    addFloat(g.world, keeper.x, keeper.y - 52, 'IRON BELL!', '#ffd94a');
+    addEvent(g.world, 'IRON BELL — LONCENG BESI HOLDS!');
     return;
   }
 
@@ -194,11 +201,16 @@ export function updateBall(g, dt) {
   if (b.target) {
     const t = b.target;
     if (dist(b.x, b.y, t.x, t.y) < 44) {
+      const iron = !!b.ironHead;
       b.target = null;
+      b.ironHead = false;
       b.flying = false;
       b.vx = 0; b.vy = 0; b.vz = 0; b.z = 0;
       b.owner = t; t.hasBall = true;
-      if (t.team === 'home') completePass(w, t.x, t.y);
+      if (t.team === 'home') {
+        if (iron) completeIronPass(w, t.x, t.y);
+        else completePass(w, t.x, t.y);
+      }
       else g.audio.kick(0.4);
     }
   }
@@ -222,7 +234,8 @@ export function updateBall(g, dt) {
   }
 
   // Interception: a defender stepping into a pass lane steals it mid-flight.
-  if (b.target && b.target.team === 'home') {
+  // An IRON HEAD pass rides above the lanes — it cannot be cut out.
+  if (b.target && b.target.team === 'home' && !b.ironHead) {
     for (const p of g.players) {
       if (p.team !== 'away' || p.pos === 'keeper') continue;
       if (dist(p.x, p.y, b.x, b.y) < 30 && g.rng() < 0.22) {

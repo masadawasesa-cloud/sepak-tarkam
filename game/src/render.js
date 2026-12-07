@@ -210,6 +210,12 @@ function drawPlayer(ctx, g, p) {
     ctx.save();
     ctx.translate(sx, sy);
     if (p.dive > 0) ctx.rotate(-0.7 * (p.diveDir || 1));
+    if (p.spinT > 0) {
+      // WHIRLWIND LEGS: the sprite spins around its own centre.
+      ctx.translate(0, -h / 2);
+      ctx.rotate(((0.55 - p.spinT) / 0.55) * Math.PI * 2 * (Math.cos(p.facing) >= 0 ? 1 : -1));
+      ctx.translate(0, h / 2);
+    }
     ctx.scale(Math.cos(p.facing) >= 0 ? 1 : -1, 1);
     ctx.drawImage(img, -wpx / 2, -h, wpx, h);
     ctx.restore();

@@ -60,6 +60,18 @@ export function completePass(w, x, y) {
   addEvent(w, `PASS +2s — CHAIN x${w.chain}`);
 }
 
+// An IRON HEAD pass landing: still one pass of stoppage, but the chain
+// jumps +2 — the shockwave header was never in danger of being cut out.
+export function completeIronPass(w, x, y) {
+  w.chain += 2;
+  w.maxChain = Math.max(w.maxChain, w.chain);
+  w.stoppage += PASS_STOPPAGE;
+  w.stats.passesDone += 1;
+  addFloat(w, x, y - 46, '+2s', '#7ee7ff');
+  addFloat(w, x, y - 74, 'IRON HEAD +2 CHAIN', '#ffd94a');
+  addEvent(w, `IRON HEAD +2 CHAIN — UNTOUCHABLE`);
+}
+
 // A trick that beat a defender: chain by its locked value.
 export function completeTrick(w, trick, x, y) {
   w.chain += trick.chain;

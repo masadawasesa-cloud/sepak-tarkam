@@ -4,6 +4,7 @@
 import { TRICKS } from './config.js';
 import { dist } from './random.js';
 import { completeTrick } from './world.js';
+import { tryWhirlwind } from './jurus.js';
 
 export function trickByKey(key) { return TRICKS.find((t) => t.key === key) || null; }
 
@@ -23,6 +24,9 @@ export function tryTrick(g, trick) {
   const p = g.controlled;
   if (!p || !p.hasBall) return;
   if (p.trickCd > 0) return;
+  // A signature owner with the chain burning does his named jurus
+  // instead of a basic trick (dossier §10).
+  if (tryWhirlwind(g)) return;
   p.trickCd = 2.2;
   w.stats.tricks += 1;
   const foe = nearestDefender(g, p);

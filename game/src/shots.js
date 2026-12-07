@@ -46,33 +46,34 @@ function stageCover(g) {
   w.frozen = true;
 }
 
-// Trick: Rainbow Flick mid-air over a beaten defender, gold trail, chain rising.
+// Signature jurus: Kaki Kilat mid-WHIRLWIND LEGS, spinning past a
+// stunned defender — the named move must read in the frame (dossier §10).
 function stageTrick(g) {
   const w = g.world;
   resetPositions(g);
   w.phase = 'play';
   setClock(w, '89:41');
   w.chain = 5; w.maxChain = 5; w.stoppage = 8;
-  w.stats.passesDone = 9; w.stats.tricksDone = 2;
+  w.stats.passesDone = 9; w.stats.tricksDone = 3;
+  const kilat = g.players.find((p) => p.team === 'home' && p.num === 7);
+  kilat.x = 620; kilat.y = 300; kilat.facing = 0; kilat.hasBall = true;
+  kilat.spinT = 0.4; kilat.trickT = 0.6; kilat.trickName = 'WHIRLWIND LEGS';
+  const foe = g.players.find((p) => p.team === 'away' && p.num === 5);
+  foe.x = 692; foe.y = 288; foe.stun = 1.5;
   const cap = g.players.find((p) => p.team === 'home' && p.captain);
-  cap.x = 650; cap.y = 320; cap.facing = 0; cap.hasBall = true;
-  cap.trickT = 0.7; cap.trickName = 'RAINBOW FLICK';
-  const foe = g.players.find((p) => p.team === 'away' && p.pos === 'defender');
-  foe.x = 740; foe.y = 330; foe.stun = 1.5;
-  const wing = g.players.find((p) => p.team === 'home' && p.pos === 'wing');
-  wing.x = 500; wing.y = 170;
+  cap.x = 480; cap.y = 430; cap.hasBall = false;
   const mid = g.players.find((p) => p.team === 'home' && p.pos === 'midfield');
-  mid.x = 500; mid.y = 480;
+  mid.x = 430; mid.y = 200;
   const fwd = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
   fwd.x = 830; fwd.y = 400;
   const pelari = g.players.find((p) => p.team === 'away' && p.pos === 'wing');
   pelari.x = 850; pelari.y = 210;
   const b = g.ball;
-  b.owner = cap; b.x = cap.x + 16; b.y = cap.y; b.z = 26;
-  g.effects.push({ kind: 'rainbow', x: cap.x, y: cap.y, t: 0.1, dur: 99 });
-  w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
-  w.events.unshift({ text: 'PASS +2s — CHAIN x5', t: 0 });
-  g.camera.x = 700; g.camera.y = 320;
+  b.owner = kilat; b.x = kilat.x + 16; b.y = kilat.y; b.z = 0;
+  w.banner = { text: 'WHIRLWIND LEGS!', sub: 'Kaki Kilat spins past his man — +2 CHAIN', kind: 'jurus', t: 0.2, dur: 99 };
+  w.floats.push({ x: kilat.x, y: kilat.y - 52, text: 'WHIRLWIND LEGS +2', color: '#ffd94a', t: 0.1, dur: 99 });
+  w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
+  w.events.unshift({ text: 'WHIRLWIND LEGS +2 CHAIN — KAKI KILAT', t: 0 });
   w.frozen = true;
 }
 
