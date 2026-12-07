@@ -19,7 +19,7 @@ function stageCover(g) {
   w.stats.passesDone = 14; w.stats.shots = 3; w.stats.tricksDone = 4;
   const cap = g.players.find((p) => p.team === 'home' && p.captain);
   const foe = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
-  cap.x = 850; cap.y = 290; cap.facing = 0; cap.hasBall = false;
+  cap.x = 850; cap.y = 290; cap.facing = 0; cap.hasBall = false; cap.pose = 'kick';
   foe.x = 930; foe.y = 360; foe.stun = 1.5;
   const wing = g.players.find((p) => p.team === 'home' && p.pos === 'wing');
   wing.x = 580; wing.y = 200;

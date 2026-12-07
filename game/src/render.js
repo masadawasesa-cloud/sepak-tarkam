@@ -11,7 +11,7 @@ import { clamp, range } from './random.js';
 // the ground plane compressed by TILT so the pitch reads as a tilted
 // side view, its far edge GROUND_Y0 px from the top of the frame.
 export const VIEW_WORLD_W = 780;
-export const TILT = 0.55;
+export const TILT = 0.50;
 export const GROUND_Y0 = 112;
 const WIDE_WORLD_W = 1260;
 const WIDE_Y0 = 168;
@@ -30,7 +30,7 @@ function buildStatics(rng) {
   }
   crowdNear = [];
   for (let x = -30; x < PITCH_W + 30; x += 36) {
-    crowdNear.push({ x: x + range(rng, -6, 6), h: range(rng, 58, 78), pose: Math.floor(rng() * 3), ph: rng() * 6.28, shirt: pickShirt(rng), skin: pickSkin(rng) });
+    crowdNear.push({ x: x + range(rng, -6, 6), h: range(rng, 52, 68), pose: Math.floor(rng() * 3), ph: rng() * 6.28, shirt: pickShirt(rng), skin: pickSkin(rng) });
   }
   puddles = [];
   for (let i = 0; i < 9; i++) {
@@ -197,11 +197,36 @@ function drawCrowdFigure(ctx, x, baseY, c, t, roar, big) {
 function drawFarFenceAndCrowd(ctx, g, v, t) {
   const w = g.world;
   const roar = w.phase === 'goal' && w.lastScorer === 'home' ? 22 : 3 + w.chain * 1.5;
-  for (const c of crowdFar) {
+  // A low kampung wall BEHIND the far fence; kids sit on it, legs dangling
+  // toward the fence. The crowd is outside the cage, never inside it.
+  ctx.fillStyle = '#141a28';
+  ctx.fillRect(0, v.y0 - 48, VIEW_W, 24);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(0, v.y0 - 48, VIEW_W, 3);
+  crowdFar.forEach((c, i) => {
     const sx = X(v, c.x);
-    if (sx < -30 || sx > VIEW_W + 30) continue;
-    drawCrowdFigure(ctx, sx, v.y0 + 6, c, t, roar, false);
-  }
+    if (sx < -30 || sx > VIEW_W + 30) return;
+    if (i % 7 === 3) {
+      // Seated on the wall: torso above the wall top, legs hanging down
+      // its front, still behind the fence mesh drawn below.
+      ctx.save();
+      ctx.translate(sx, v.y0 - 46);
+      ctx.fillStyle = c.shirt;
+      ctx.strokeStyle = '#101018'; ctx.lineWidth = 2;
+      rr(ctx, -11, -26, 22, 24, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.skin;
+      ctx.beginPath(); ctx.arc(0, -34, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#14141c';
+      ctx.beginPath(); ctx.arc(0, -37, 8, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#23232e';
+      ctx.fillRect(-10, -2, 7, 17); ctx.fillRect(3, -2, 7, 17);
+      ctx.fillStyle = '#f4f1e8';
+      ctx.fillRect(-10, 13, 8, 3); ctx.fillRect(3, 13, 8, 3);
+      ctx.restore();
+    } else {
+      drawCrowdFigure(ctx, sx, v.y0 + 6, c, t, roar, false);
+    }
+  });
   // Chain-link mesh over the crowd, posts, and the two rails of the cage.
   ctx.strokeStyle = 'rgba(180, 190, 205, 0.30)';
   ctx.lineWidth = 1;
@@ -343,10 +368,23 @@ function drawPlayer(ctx, g, v, p) {
   const H = (keeper ? 134 : 124) * ds;
   const u = H / 100;
   const skin = team.skin[p.idx];
-  const moving = Math.hypot(p.vx, p.vy) > 30;
-  const swing = moving ? Math.sin(p.runPhase) * 9 : 0;
-  const bob = moving ? Math.abs(Math.sin(p.runPhase)) * 2.4 * u : Math.sin(g.world.time * 2 + p.idx) * 0.8;
-  const kw = keeper ? 1.22 : 1; // keeper torso width factor
+  const speed = Math.hypot(p.vx, p.vy);
+  const moving = speed > 30;
+  const flip = Math.cos(p.facing) >= 0 ? 1 : -1;
+  // Pose from state — nobody stands like a board in the middle of a match:
+  // the carrier leans on the ball, chasers lean into the run, a beaten
+  // defender stumbles, the keeper crouches ready, everyone else holds an
+  // athletic ready stance with bent knees.
+  let pose = 'ready';
+  if (p.pose) pose = p.pose;
+  else if (p.stun > 0) pose = 'stumble';
+  else if (p.trickT > 0) pose = 'flick';
+  else if (keeper) pose = 'crouch';
+  else if (p.hasBall) pose = 'dribble';
+  else if (moving) pose = 'run';
+  const swing = Math.sin(p.runPhase) * 9;
+  const bob = pose === 'run' ? Math.abs(Math.sin(p.runPhase)) * 2.4 * u : 0;
+  const kw = keeper ? 1.22 : 1;
 
   // Ground shadow + controlled ring, flat on the plane.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -359,32 +397,56 @@ function drawPlayer(ctx, g, v, p) {
 
   ctx.save();
   ctx.translate(sx, gy - bob);
-  if (p.dive > 0) ctx.rotate(-0.8 * (p.diveDir || 1));
-  const flip = Math.cos(p.facing) >= 0 ? 1 : -1;
+  if (p.dive > 0) {
+    ctx.rotate(-0.8 * (p.diveDir || 1));
+  } else {
+    let lean = 0;
+    if (pose === 'run') lean = clamp(p.vx * 0.00045, -0.15, 0.15);
+    else if (pose === 'dribble') lean = 0.10 * flip;
+    else if (pose === 'kick') lean = -0.13 * flip;
+    else if (pose === 'flick') lean = -0.05 * flip;
+    else if (pose === 'stumble') lean = -0.20 * flip;
+    ctx.rotate(lean);
+  }
 
   // Trick starburst behind the body.
   if (p.trickT > 0) {
     starburst(ctx, 0, -56 * u, (54 + (0.7 - p.trickT) * 26) * u, 8, 'rgba(255, 217, 74, 0.9)');
   }
 
-  // Legs: skin thigh, ankle sock, flat futsal shoe. Run cycle splits them.
-  const legs = [
-    { hip: -8 * u, foot: (-7 + swing) * u, back: false },
-    { hip: 8 * u, foot: (8 - swing) * u, back: true },
-  ];
-  for (const leg of legs) {
-    const kneeX = (leg.hip + leg.foot) / 2 + (leg.back ? -2 : 2) * u;
+  // Legs: each pose sets its foot targets; knees bend, socks are ankle
+  // socks, shoes are flat futsal soles.
+  let bodyDrop = 0;
+  let feet;
+  if (pose === 'run') feet = [{ hip: -8, fx: -7 + swing, fy: 0 }, { hip: 8, fx: 8 - swing, fy: 0 }];
+  else if (pose === 'dribble') feet = [{ hip: -8, fx: -9, fy: 0 }, { hip: 8, fx: 15 * flip, fy: -3 }];
+  else if (pose === 'kick') feet = [{ hip: -8, fx: -5, fy: 0 }, { hip: 8, fx: 30 * flip, fy: -38 }];
+  else if (pose === 'flick') feet = [{ hip: -8, fx: -6, fy: 0 }, { hip: 8, fx: 17 * flip, fy: -30 }];
+  else if (pose === 'stumble') feet = [{ hip: -8, fx: 4, fy: -4 }, { hip: 8, fx: -3, fy: 0 }];
+  else if (pose === 'crouch') { bodyDrop = 7; feet = [{ hip: -10, fx: -19, fy: 0 }, { hip: 10, fx: 19, fy: 0 }]; }
+  else { bodyDrop = 4; feet = [{ hip: -8, fx: -13, fy: 0 }, { hip: 8, fx: 13, fy: 0 }]; }
+  const hipY = (-44 + bodyDrop) * u;
+  for (const leg of feet) {
+    const hipX = leg.hip * u, footX = leg.fx * u, footY = leg.fy * u;
+    const kneeX = (hipX + footX) / 2 + (bodyDrop > 0 ? Math.sign(leg.hip) * 3.5 * u : 1.5 * u);
+    const kneeY = (hipY + footY) / 2;
     ctx.strokeStyle = skin; ctx.lineCap = 'round';
     ctx.lineWidth = 7.5 * u;
-    ctx.beginPath(); ctx.moveTo(leg.hip, -44 * u); ctx.lineTo(kneeX, -22 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(kneeX, kneeY); ctx.stroke();
+    const midX = kneeX + (footX - kneeX) * 0.45, midY = kneeY + (footY - kneeY) * 0.45;
+    ctx.beginPath(); ctx.moveTo(kneeX, kneeY); ctx.lineTo(midX, midY); ctx.stroke();
     ctx.strokeStyle = team.socks;
     ctx.lineWidth = 8 * u;
-    ctx.beginPath(); ctx.moveTo(kneeX, -16 * u); ctx.lineTo(leg.foot, -3 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(midX, midY); ctx.lineTo(footX, footY - 2 * u); ctx.stroke();
     ctx.fillStyle = '#1c1c22';
-    rr(ctx, leg.foot - 8 * u, -6 * u, 18 * u, 6.5 * u, 3 * u); ctx.fill(); outline(ctx, 1.8 * u);
+    rr(ctx, footX - 8 * u, footY - 6 * u, 18 * u, 6.5 * u, 3 * u); ctx.fill(); outline(ctx, 1.8 * u);
     ctx.fillStyle = '#f4f1e8';
-    ctx.fillRect(leg.foot - 8 * u, -1.6 * u, 18 * u, 1.8 * u);
+    ctx.fillRect(footX - 8 * u, footY - 1.6 * u, 18 * u, 1.8 * u);
   }
+
+  // Upper body rides lower when the knees bend.
+  ctx.save();
+  ctx.translate(0, bodyDrop * u);
   // Shorts.
   ctx.fillStyle = team.shorts;
   ctx.beginPath();
@@ -420,16 +482,28 @@ function drawPlayer(ctx, g, v, p) {
   ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(16,16,24,0.55)';
   ctx.strokeText(String(p.num), -3 * u, -68 * u);
   ctx.fillText(String(p.num), -3 * u, -68 * u);
-  // Arms: jersey sleeve stub, skin forearm, swing against the legs.
+  // Arms: sleeve stub, skin forearm — endpoints follow the pose. The
+  // keeper's gloves ride wide and low in the crouch, out in a dive.
+  let armMode = 'swing';
+  if (pose === 'crouch') armMode = 'low';
+  else if (pose === 'kick' || pose === 'flick') armMode = 'out';
+  else if (pose === 'stumble') armMode = 'up';
   for (const sgn of [-1, 1]) {
-    const sw = sgn === Math.sign(flip) || true ? swing * 0.6 * sgn : 0;
+    let ex, ey, hx, hy2;
+    if (armMode === 'low') { ex = sgn * 30 * u * kw; ey = -62 * u; hx = sgn * 34 * u * kw; hy2 = -42 * u; }
+    else if (armMode === 'out') { ex = sgn * 27 * u * kw; ey = -76 * u; hx = sgn * 37 * u * kw; hy2 = -70 * u; }
+    else if (armMode === 'up') { ex = sgn * 24 * u * kw; ey = -88 * u; hx = sgn * 30 * u * kw; hy2 = -104 * u; }
+    else {
+      const sw = swing * 0.6 * sgn;
+      ex = sgn * 26 * u * kw; ey = -70 * u; hx = sgn * 24 * u * kw + sw; hy2 = -52 * u - Math.abs(sw) * 0.4;
+    }
     ctx.strokeStyle = jersey; ctx.lineWidth = 9 * u; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sgn * 20 * u * kw, -82 * u); ctx.lineTo(sgn * 26 * u * kw, -70 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sgn * 20 * u * kw, -82 * u); ctx.lineTo(ex, ey); ctx.stroke();
     ctx.strokeStyle = skin; ctx.lineWidth = 6.5 * u;
-    ctx.beginPath(); ctx.moveTo(sgn * 26 * u * kw, -70 * u); ctx.lineTo(sgn * (24 * u * kw) + sw, -52 * u - Math.abs(sw) * 0.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy2); ctx.stroke();
     if (keeper) {
       ctx.fillStyle = '#ffe9a8';
-      ctx.beginPath(); ctx.arc(sgn * (24 * u * kw) + sw, -50 * u - Math.abs(sw) * 0.4, 8.5 * u, 0, Math.PI * 2); ctx.fill(); outline(ctx, 2.2 * u);
+      ctx.beginPath(); ctx.arc(hx, hy2, 8.5 * u, 0, Math.PI * 2); ctx.fill(); outline(ctx, 2.2 * u);
     }
   }
   // Head + face + hair with each roster member's own silhouette.
@@ -490,6 +564,7 @@ function drawPlayer(ctx, g, v, p) {
       ctx.fill();
     }
   }
+  ctx.restore();
   ctx.restore();
 
   // Controlled marker + name tag (screen space, always upright).
@@ -631,20 +706,100 @@ function drawEffects(ctx, g, v) {
 function drawNearFenceAndCrowd(ctx, g, v, t) {
   const w = g.world;
   const roar = w.phase === 'goal' && w.lastScorer === 'home' ? 24 : 3 + w.chain * 1.6;
-  // The near rail of the cage, then the crowd leaning over it.
-  ctx.strokeStyle = '#101018';
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(0, 700); ctx.lineTo(VIEW_W, 700); ctx.stroke();
-  ctx.strokeStyle = 'rgba(190, 200, 215, 0.5)';
-  ctx.lineWidth = 3;
-  for (let x = -(Math.floor(v.camX * v.S) % 90); x < VIEW_W + 90; x += 90) {
-    ctx.beginPath(); ctx.moveTo(x, 700); ctx.lineTo(x, 722); ctx.stroke();
+  // The street strip between the near touchline and the bottom of the
+  // frame: darker asphalt, a kerb, and everything kampung life puts
+  // there — all OUTSIDE the fence, never on the playing area.
+  const stripTop = Y(v, PITCH_H) + 8;
+  ctx.fillStyle = '#22272f';
+  ctx.fillRect(0, stripTop, VIEW_W, VIEW_H - stripTop);
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  for (let i = 0; i < 26; i++) {
+    ctx.fillRect((i * 173) % VIEW_W, stripTop + 8 + (i * 29) % 52, 34, 5);
   }
+  ctx.fillStyle = '#3d4654';
+  ctx.fillRect(0, stripTop, VIEW_W, 4);
   for (const c of crowdNear) {
     const sx = X(v, c.x);
     if (sx < -34 || sx > VIEW_W + 34) continue;
-    drawCrowdFigure(ctx, sx, 726, c, t, roar, true);
+    drawCrowdFigure(ctx, sx, VIEW_H + 8, c, t, roar, true);
   }
+  drawWarung(ctx, X(v, 46), VIEW_H);
+  drawMotor(ctx, X(v, 1090), VIEW_H);
+  // The near fence OVER their lower bodies: mesh, posts, rails. The
+  // crowd watches from the street side, behind this fence.
+  const fenceTop = VIEW_H - 56;
+  ctx.strokeStyle = 'rgba(180, 190, 205, 0.30)';
+  ctx.lineWidth = 1;
+  for (let x = -40; x < VIEW_W + 40; x += 15) {
+    ctx.beginPath(); ctx.moveTo(x, fenceTop); ctx.lineTo(x + 54, VIEW_H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 54, fenceTop); ctx.lineTo(x, VIEW_H); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(190, 200, 215, 0.6)';
+  ctx.lineWidth = 3;
+  for (let x = -(Math.floor(v.camX * v.S) % 90); x < VIEW_W + 90; x += 90) {
+    ctx.beginPath(); ctx.moveTo(x, fenceTop); ctx.lineTo(x, VIEW_H); ctx.stroke();
+  }
+  ctx.strokeStyle = '#101018';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, fenceTop); ctx.lineTo(VIEW_W, fenceTop); ctx.stroke();
+}
+
+function drawWarung(ctx, sx, baseY) {
+  if (sx < -150 || sx > VIEW_W + 150) return;
+  ctx.save();
+  ctx.translate(sx, baseY);
+  // Corner warung stall: posts, counter, striped roof, lit sign.
+  ctx.fillStyle = '#2c2016';
+  ctx.fillRect(-52, -58, 7, 58); ctx.fillRect(45, -58, 7, 58);
+  ctx.fillStyle = '#4a3421';
+  rr(ctx, -58, -34, 116, 30, 3); ctx.fill(); outline(ctx, 2.5);
+  ctx.fillStyle = '#7a2e1e';
+  ctx.beginPath();
+  ctx.moveTo(-66, -58); ctx.lineTo(66, -58); ctx.lineTo(52, -78); ctx.lineTo(-52, -78);
+  ctx.closePath(); ctx.fill(); outline(ctx, 2.5);
+  ctx.fillStyle = '#a83c26';
+  for (let i = -3; i < 4; i++) ctx.fillRect(i * 17 - 4, -76, 8, 16);
+  ctx.fillStyle = '#ffd94a';
+  rr(ctx, -40, -72, 80, 17, 4); ctx.fill(); outline(ctx, 2);
+  ctx.fillStyle = '#7a2e1e';
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('WARUNG', 0, -63);
+  ctx.fillStyle = '#ffe2a0';
+  ctx.beginPath(); ctx.arc(-30, -44, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(28, -44, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawMotor(ctx, sx, baseY) {
+  if (sx < -130 || sx > VIEW_W + 130) return;
+  ctx.save();
+  ctx.translate(sx, baseY);
+  // A parked motorbike with a spectator sitting on it, watching the game.
+  ctx.strokeStyle = '#101018';
+  ctx.fillStyle = '#171a21';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(-30, -14, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(32, -14, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-30, -14); ctx.lineTo(-6, -34); ctx.lineTo(20, -36); ctx.lineTo(32, -14);
+  ctx.lineTo(12, -12); ctx.lineTo(-12, -12);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(20, -36); ctx.lineTo(30, -50); ctx.stroke();
+  ctx.fillStyle = '#8a2f23';
+  rr(ctx, -14, -42, 30, 9, 4); ctx.fill(); outline(ctx, 2);
+  // The rider: torso, head, one leg down to the ground.
+  ctx.fillStyle = '#2e5b4a';
+  rr(ctx, -12, -76, 24, 34, 6); ctx.fill(); outline(ctx, 2.5);
+  ctx.fillStyle = '#8a5a3b';
+  ctx.beginPath(); ctx.arc(0, -84, 10, 0, Math.PI * 2); ctx.fill(); outline(ctx, 2);
+  ctx.fillStyle = '#14141c';
+  ctx.beginPath(); ctx.arc(0, -87, 10, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = '#23232e'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-4, -42); ctx.lineTo(-16, -16); ctx.lineTo(-18, -2); ctx.stroke();
+  ctx.strokeStyle = '#8a5a3b'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(10, -68); ctx.lineTo(28, -52); ctx.stroke();
+  ctx.restore();
 }
 
 function drawRain(ctx, t) {
