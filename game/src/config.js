@@ -35,14 +35,14 @@ export const ROSTER = {
     { name: 'Kepala Besi', role: 'DF', num: 4, pos: 'defender' },
     { name: 'Kaki Kilat', role: 'W', num: 7, pos: 'wing' },
     { name: 'Si Pengatur', role: 'MF', num: 8, pos: 'midfield' },
-    { name: 'Kapten', role: 'FW', num: 10, pos: 'striker', captain: true },
+    { name: 'Kapten', role: 'FW', num: 9, pos: 'striker', captain: true },
   ],
   away: [
     { name: 'Lonceng Besi', role: 'GK', num: 1, pos: 'keeper' },
     { name: 'Si Tukang Sikut', role: 'DF', num: 3, pos: 'defender' },
     { name: 'Si Licik', role: 'DF', num: 5, pos: 'defender' },
     { name: 'Si Pelari', role: 'W', num: 11, pos: 'wing' },
-    { name: 'Si Pamer', role: 'FW', num: 9, pos: 'striker' },
+    { name: 'Si Pamer', role: 'FW', num: 10, pos: 'striker' },
   ],
 };
 

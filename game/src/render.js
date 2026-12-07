@@ -157,8 +157,16 @@ for (const team of ['home', 'away']) {
   loadSprite(team + '-player', team + '-player.png');
   for (const n of [1, 3, 4, 5, 7, 8, 9, 10, 11]) loadSprite(team + '-' + n, team + '-' + n + '.png');
 }
+loadSprite('away-10-bicycle', 'away-10-bicycle.png');
 
 function playerSprite(p) {
+  // GOLDEN BICYCLE: while Si Pamer's kick flash burns he wears the
+  // as-painted upside-down bicycle sprite; the rotated cut is his
+  // general-play sprite.
+  if (p.team === 'away' && p.num === 10 && (p.kickFlash || 0) > 0) {
+    const b = SPRITES['away-10-bicycle'];
+    if (b && b.ready) return b.img;
+  }
   const keys = [p.team + '-' + p.num, p.team + (p.pos === 'keeper' ? '-keeper' : '-player')];
   for (const k of keys) if (SPRITES[k] && SPRITES[k].ready) return SPRITES[k].img;
   return null;

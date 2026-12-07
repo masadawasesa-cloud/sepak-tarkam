@@ -7,11 +7,11 @@
 //
 //   Kaki Kilat  (KaliGesing wing, #7)    — WHIRLWIND LEGS
 //   Kepala Besi (KaliGesing defender #4) — IRON HEAD
-//   Kapten      (KaliGesing striker #10) — TIGER CURVE (in ball.js)
+//   Kapten      (KaliGesing striker #9) — TIGER CURVE (in ball.js)
 //   Lonceng Besi (KaliUrang keeper #1)   — IRON BELL (in ball.js)
 //   Tembok (GK #1) BRICK WALL · Si Pengatur (#8) MAGNET TOUCH ·
 //   Sikut (#3) BRASS ELBOW · Licik (#5) GHOST PANNA ·
-//   Pelari (#11) LIGHTNING HEEL · Pamer (#9) GOLDEN BICYCLE
+//   Pelari (#11) LIGHTNING HEEL · Pamer (#10) GOLDEN BICYCLE
 //   — all ten players own one (Ndoro's ruling, Shaolin Soccer style).
 //
 // Every firing prints its NAME — banner, event feed and a float — so the
@@ -33,7 +33,7 @@ export function isTembok(p) { return p.team === 'home' && p.num === 1; }
 export function isSikut(p) { return p.team === 'away' && p.num === 3; }
 export function isLicik(p) { return p.team === 'away' && p.num === 5; }
 export function isPelari(p) { return p.team === 'away' && p.num === 11; }
-export function isPamer(p) { return p.team === 'away' && p.num === 9; }
+export function isPamer(p) { return p.team === 'away' && p.num === 10; }
 
 export function updateJurus(g, dt) {
   for (const p of g.players) {
