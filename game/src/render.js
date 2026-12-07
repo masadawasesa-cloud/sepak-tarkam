@@ -150,7 +150,6 @@ function loadSprite(key, file) {
   SPRITES[key] = { img, ready: false };
   img.onload = () => { SPRITES[key].ready = true; };
 }
-loadSprite('tiger-head', 'tiger-head.png');
 // Per-player keys are tried in order: "<team>-<num>", "<team>-keeper",
 // "<team>-player". First ready sprite wins.
 for (const team of ['home', 'away']) {
@@ -265,28 +264,37 @@ function drawBall(ctx, g) {
   ctx.beginPath();
   ctx.ellipse(sx, syGround + 2, r * 0.95, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Tiger Curve (Ndoro's ruling): the jurus is the BALL wrapped in a
-  // fire aura with a tiger's head — an effect riding the curving ball,
-  // never a separate creature. Aura glow, then the painted head, then
-  // the ball itself in front of the jaws.
-  const head = SPRITES['tiger-head'];
-  if (b.jurus && head && head.ready) {
-    const img = head.img;
-    const th = spriteHeight(b.y) * 1.9;
-    const tw = th * (img.width / img.height);
-    const flip = b.vx >= 0 ? 1 : -1;
-    const aura = ctx.createRadialGradient(sx, sy, r, sx, sy, th * 0.95);
-    aura.addColorStop(0, 'rgba(255,150,40,0.55)');
-    aura.addColorStop(0.55, 'rgba(255,80,20,0.30)');
+  // Tiger Curve (Ndoro's FINAL ruling): no tiger, no head — the jurus
+  // is a CURVING FIREBALL with a fire trail, exactly like the reference
+  // super shot. The name lives in the HUD/log; the visual is only the
+  // burning ball and the arc it leaves behind.
+  if (b.jurus) {
+    // Fire trail along the ball's recent path.
+    for (const tp of b.trail) {
+      const [tx, tyG] = project(tp.x, tp.y);
+      const age = tp.t / 0.5; // trail points live 0.5s in ball.js
+      const tr = r * (2.3 - age * 1.5);
+      if (tr <= 0.5) continue;
+      const ty = tyG - b.z * gs * 1.4 * (1 - age * 0.4);
+      ctx.fillStyle = age < 0.4 ? 'rgba(255,120,25,0.5)' : 'rgba(230,50,10,0.32)';
+      ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
+    }
+    // Aura glow.
+    const flick = 1 + Math.sin(g.world.time * 31) * 0.08;
+    const aura = ctx.createRadialGradient(sx, sy, r * 0.4, sx, sy, r * 3.4 * flick);
+    aura.addColorStop(0, 'rgba(255,170,50,0.65)');
+    aura.addColorStop(0.5, 'rgba(255,95,20,0.35)');
     aura.addColorStop(1, 'rgba(255,60,10,0)');
     ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(sx, sy, th * 0.95, 0, Math.PI * 2); ctx.fill();
-    ctx.save();
-    ctx.translate(sx, sy - th * 0.08);
-    ctx.rotate(clamp(b.vy * 0.0003, -0.12, 0.12));
-    ctx.scale(flip, 1);
-    ctx.drawImage(img, -tw / 2, -th / 2, tw, th);
-    ctx.restore();
+    ctx.beginPath(); ctx.arc(sx, sy, r * 3.4 * flick, 0, Math.PI * 2); ctx.fill();
+    // The fireball itself: white-hot core, orange body, red rim.
+    ctx.fillStyle = '#ff7a1e';
+    ctx.beginPath(); ctx.arc(sx, sy, r * 1.45, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffb03a';
+    ctx.beginPath(); ctx.arc(sx, sy, r * 1.12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.66, 0, Math.PI * 2); ctx.fill();
+    return;
   }
   ctx.fillStyle = '#f7f4ec';
   ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();

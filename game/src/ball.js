@@ -83,7 +83,7 @@ export function shootBall(g, from, tx, ty, power, curve) {
 }
 
 function addTigerFloat(w, x, y) {
-  w.banner = { text: 'TIGER CURVE!', sub: 'A tiger of fire rides the ball home', kind: 'jurus', t: 0, dur: 1.6 };
+  w.banner = { text: 'TIGER CURVE!', sub: 'The ball becomes a fireball — no keeper stops it', kind: 'jurus', t: 0, dur: 1.6 };
 }
 
 function keeperSaveCheck(g, b) {

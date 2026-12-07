@@ -38,7 +38,7 @@ function stageCover(g) {
   for (let i = 0; i < 22; i++) {
     b.trail.push({ x: 980 - i * 14, y: 320 + i * 2.2, t: i * 0.02 });
   }
-  w.banner = { text: 'TIGER CURVE!', sub: 'A tiger of fire rides the ball home', kind: 'jurus', t: 0.2, dur: 99 };
+  w.banner = { text: 'TIGER CURVE!', sub: 'The ball becomes a fireball — no keeper stops it', kind: 'jurus', t: 0.2, dur: 99 };
   w.events.unshift({ text: 'PASS +2s — CHAIN x7', t: 0 });
   w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
   w.events.unshift({ text: 'JURUS READY — TIGER CURVE!', t: 0 });
