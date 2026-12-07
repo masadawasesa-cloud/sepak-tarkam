@@ -7,7 +7,7 @@ import { createPlayers, updatePlayers, resetPositions, controlledPlayer, keeperO
 import { createBall, updateBall, passBall, shootBall } from './ball.js';
 import { createInput, attachInput } from './input.js';
 import { createAudio } from './audio.js';
-import { render, createCamera } from './render.js';
+import { render, createCamera, screenToWorld } from './render.js';
 import { drawHud, drawTitle, drawFulltime, drawPaused } from './hud.js';
 import { tryTrick, trickByKey, updateTrickCooldowns } from './tricks.js';
 import { applyShot, stateText } from './shots.js';
@@ -77,12 +77,9 @@ function doShoot(p, power) {
 
 function doMouseShoot(p) {
   // Click: shoot toward the pointer in world space.
-  const scale = VIEW_H / 540;
-  const viewW = VIEW_W / scale;
-  const wx = g.camera.x - viewW / 2 + g.input.mouseX / scale;
-  const wy = g.camera.y - 270 + g.input.mouseY / scale;
+  const wpt = screenToWorld(g, g.input.mouseX, g.input.mouseY);
   const power = jurusReady(g.world) ? 1 : 0.8;
-  shootBall(g, p, wx, wy, power, clamp((wy - p.y) / 200, -1, 1));
+  shootBall(g, p, wpt.x, wpt.y, power, clamp((wpt.y - p.y) / 200, -1, 1));
 }
 
 function kickOff() {

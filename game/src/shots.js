@@ -69,7 +69,7 @@ function stageTrick(g) {
   pelari.x = 850; pelari.y = 210;
   const b = g.ball;
   b.owner = cap; b.x = cap.x + 16; b.y = cap.y; b.z = 26;
-  g.effects.push({ kind: 'rainbow', x: cap.x, y: cap.y, t: 0.1, dur: 0.9 });
+  g.effects.push({ kind: 'rainbow', x: cap.x, y: cap.y, t: 0.1, dur: 99 });
   w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
   w.events.unshift({ text: 'PASS +2s — CHAIN x5', t: 0 });
   g.camera.x = 700; g.camera.y = 320;
@@ -89,7 +89,19 @@ function stageWide(g) {
   const b = g.ball;
   b.owner = cap; b.x = cap.x + 16; b.y = cap.y;
   const awayFwd = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
-  awayFwd.x = 700; awayFwd.y = 360;
+  awayFwd.x = 735; awayFwd.y = 395;
+  // Spread the rest across the whole cage so the wide frame reads as a
+  // full 5v5, not a centre-circle pile-up.
+  const spread = [
+    ['home', 'midfield', 430, 215], ['away', 'wing', 770, 205],
+    ['home', 'wing', 300, 430],
+  ];
+  for (const [team, pos, x, y] of spread) {
+    const p = g.players.find((q) => q.team === team && q.pos === pos && !q.captain);
+    if (p) { p.x = x; p.y = y; }
+  }
+  const sikut = g.players.find((q) => q.team === 'away' && q.idx === 1);
+  sikut.x = 905; sikut.y = 150;
   w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
   g.camera.wide = true;
   w.frozen = true;
