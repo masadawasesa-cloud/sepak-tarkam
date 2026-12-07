@@ -144,6 +144,11 @@ backdrop.onload = () => { backdropReady = true; };
 // Sprite registry: files the main chat drops into game/assets/sprites/.
 // Missing files simply leave the calibration placeholder in place.
 const SPRITES = {};
+// The painted ball inside tiger.png sits at this fraction of the image
+// (measured from the sprite sheet) — the compositor pins it to the
+// gameplay ball so the tiger truly carries it.
+const TIGER_BALL_AX = 0.888;
+const TIGER_BALL_AY = 0.780;
 function loadSprite(key, file) {
   const img = new Image();
   img.src = 'assets/sprites/' + file;
@@ -265,25 +270,30 @@ function drawBall(ctx, g) {
   ctx.beginPath();
   ctx.ellipse(sx, syGround + 2, r * 0.95, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
+  // Tiger Curve: when the jurus flies and the tiger sprite is present,
+  // the tiger IS the ball carrier — its painted ball sits exactly on
+  // the ball's position (anchor measured from the sprite sheet), and
+  // the plain ball is not drawn.
+  const tiger = SPRITES.tiger;
+  if (b.jurus && tiger && tiger.ready) {
+    const img = tiger.img;
+    const th = spriteHeight(b.y) * 2.6;
+    const tw = th * (img.width / img.height);
+    const flip = b.vx >= 0 ? 1 : -1;
+    const ax = flip > 0 ? TIGER_BALL_AX : 1 - TIGER_BALL_AX;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(clamp(b.vy * 0.0003, -0.12, 0.12));
+    ctx.scale(flip, 1);
+    ctx.drawImage(img, -ax * tw, -TIGER_BALL_AY * th, tw, th);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#f7f4ec';
   ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = '#101018'; ctx.stroke();
   ctx.fillStyle = '#101018';
   ctx.beginPath(); ctx.arc(sx, sy, r * 0.42, 0, Math.PI * 2); ctx.fill();
-  // Tiger Curve: the flaming tiger sprite carries the ball when present.
-  const tiger = SPRITES.tiger;
-  if (b.jurus > 0 && tiger && tiger.ready) {
-    const img = tiger.img;
-    const th = spriteHeight(b.y) * 2.6;
-    const tw = th * (img.width / img.height);
-    const ang = Math.atan2(b.vy, b.vx >= 0 ? 1 : -1) * 0.2;
-    ctx.save();
-    ctx.translate(sx, sy - th * 0.32);
-    ctx.rotate(ang);
-    ctx.scale(b.vx >= 0 ? 1 : -1, 1);
-    ctx.drawImage(img, -tw / 2, -th / 2, tw, th);
-    ctx.restore();
-  }
 }
 
 function drawFloats(ctx, g) {
