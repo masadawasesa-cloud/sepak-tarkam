@@ -1,0 +1,134 @@
+// shots.js — the staged, reproducible screenshot scenes behind ?shot=.
+// One job: put the real game into a composed late-game state and freeze it,
+// so every screenshot is a render of the game's own code, never a mockup.
+import { CLOCK_START } from './config.js';
+import { resetPositions } from './players.js';
+
+function setClock(w, mmss) {
+  const [m, s] = mmss.split(':').map(Number);
+  w.clock = m * 60 + s;
+}
+
+// Cover: the Tiger Curve is loose, chain high, stoppage running, crowd roaring.
+function stageCover(g) {
+  const w = g.world;
+  resetPositions(g);
+  w.phase = 'play';
+  setClock(w, '89:52');
+  w.chain = 7; w.maxChain = 7; w.stoppage = 12;
+  w.stats.passesDone = 14; w.stats.shots = 3; w.stats.tricksDone = 4;
+  const cap = g.players.find((p) => p.team === 'home' && p.captain);
+  const foe = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
+  cap.x = 850; cap.y = 290; cap.facing = 0; cap.hasBall = false;
+  foe.x = 930; foe.y = 360; foe.stun = 1.5;
+  const wing = g.players.find((p) => p.team === 'home' && p.pos === 'wing');
+  wing.x = 580; wing.y = 200;
+  const mid = g.players.find((p) => p.team === 'home' && p.pos === 'midfield');
+  mid.x = 640; mid.y = 480;
+  const pelari = g.players.find((p) => p.team === 'away' && p.pos === 'wing');
+  pelari.x = 480; pelari.y = 450;
+  const licik = g.players.find((p) => p.team === 'away' && p.idx === 2);
+  licik.x = 430; licik.y = 220;
+  const keeper = g.players.find((p) => p.team === 'away' && p.pos === 'keeper');
+  keeper.x = 1110; keeper.y = 380; keeper.dive = 0.5; keeper.diveDir = 1;
+  const b = g.ball;
+  b.owner = null; b.flying = true; b.jurus = true;
+  b.x = 980; b.y = 320; b.z = 40; b.vx = 900; b.vy = -60; b.vz = 120; b.curve = -200;
+  b.trail = [];
+  for (let i = 0; i < 22; i++) {
+    b.trail.push({ x: 980 - i * 14, y: 320 + i * 2.2, t: i * 0.02 });
+  }
+  w.banner = { text: 'TIGER CURVE!', sub: 'The flaming tiger carries the ball home', kind: 'jurus', t: 0.2, dur: 99 };
+  w.events.unshift({ text: 'PASS +2s — CHAIN x7', t: 0 });
+  w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
+  w.events.unshift({ text: 'JURUS READY — TIGER CURVE!', t: 0 });
+  g.camera.x = 980; g.camera.y = 320;
+  w.frozen = true;
+}
+
+// Trick: Rainbow Flick mid-air over a beaten defender, gold trail, chain rising.
+function stageTrick(g) {
+  const w = g.world;
+  resetPositions(g);
+  w.phase = 'play';
+  setClock(w, '89:41');
+  w.chain = 5; w.maxChain = 5; w.stoppage = 8;
+  w.stats.passesDone = 9; w.stats.tricksDone = 2;
+  const cap = g.players.find((p) => p.team === 'home' && p.captain);
+  cap.x = 650; cap.y = 320; cap.facing = 0; cap.hasBall = true;
+  cap.trickT = 0.7; cap.trickName = 'RAINBOW FLICK';
+  const foe = g.players.find((p) => p.team === 'away' && p.pos === 'defender');
+  foe.x = 740; foe.y = 330; foe.stun = 1.5;
+  const wing = g.players.find((p) => p.team === 'home' && p.pos === 'wing');
+  wing.x = 500; wing.y = 170;
+  const mid = g.players.find((p) => p.team === 'home' && p.pos === 'midfield');
+  mid.x = 500; mid.y = 480;
+  const fwd = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
+  fwd.x = 830; fwd.y = 400;
+  const pelari = g.players.find((p) => p.team === 'away' && p.pos === 'wing');
+  pelari.x = 850; pelari.y = 210;
+  const b = g.ball;
+  b.owner = cap; b.x = cap.x + 16; b.y = cap.y; b.z = 26;
+  g.effects.push({ kind: 'rainbow', x: cap.x, y: cap.y, t: 0.1, dur: 0.9 });
+  w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
+  w.events.unshift({ text: 'PASS +2s — CHAIN x5', t: 0 });
+  g.camera.x = 700; g.camera.y = 320;
+  w.frozen = true;
+}
+
+// Wide: the whole cage in one frame — both goals, both teams, scoreboard, clock.
+function stageWide(g) {
+  const w = g.world;
+  resetPositions(g);
+  w.phase = 'play';
+  setClock(w, '89:31');
+  w.chain = 3; w.maxChain = 4; w.stoppage = 6;
+  w.stats.passesDone = 6;
+  const cap = g.players.find((p) => p.team === 'home' && p.captain);
+  cap.x = 640; cap.y = 300; cap.hasBall = true;
+  const b = g.ball;
+  b.owner = cap; b.x = cap.x + 16; b.y = cap.y;
+  const awayFwd = g.players.find((p) => p.team === 'away' && p.pos === 'striker');
+  awayFwd.x = 700; awayFwd.y = 360;
+  w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
+  g.camera.wide = true;
+  w.frozen = true;
+}
+
+// End: the full-time screen after the comeback, 2-1, with the stats.
+function stageEnd(g) {
+  const w = g.world;
+  w.phase = 'fulltime';
+  w.endKind = 'comeback';
+  w.score = { home: 2, away: 1 };
+  w.clock = 90 * 60;
+  w.stoppage = 0;
+  w.chain = 0; w.maxChain = 8;
+  w.stats = { passes: 18, passesDone: 18, shots: 6, tricks: 5, tricksDone: 5, tackles: 3 };
+  w.style = 23;
+  w.goalChain = [{ team: 'home', chain: 6 }, { team: 'home', chain: 8 }];
+  w.frozen = true;
+}
+
+export const SHOTS = { cover: stageCover, trick: stageTrick, wide: stageWide, end: stageEnd };
+
+export function applyShot(g, name) {
+  const fn = SHOTS[name];
+  if (!fn) return false;
+  fn(g);
+  return true;
+}
+
+// Dev hook for scripted playthroughs: current state as plain text.
+export function stateText(g) {
+  const w = g.world;
+  const carrier = g.players.find((p) => p.hasBall);
+  return [
+    `phase=${w.phase}`,
+    `clock=${w.clock.toFixed(1)}`,
+    `score=${w.score.home}-${w.score.away}`,
+    `chain=${w.chain} stoppage=${w.stoppage}`,
+    `ball=${g.ball.x.toFixed(0)},${g.ball.y.toFixed(0)} owner=${carrier ? carrier.name : 'loose'}`,
+    `players=${g.players.map((p) => `${p.name}@${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' ')}`,
+  ].join('\n');
+}
