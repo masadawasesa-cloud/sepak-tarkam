@@ -20,10 +20,13 @@ import { VIEW_W, VIEW_H, PITCH_W, PITCH_H, TEAMS } from './config.js';
 import { clamp } from './random.js';
 
 // --- plate geometry -------------------------------------------------------
-// The plate is 1920x1280, drawn cover-fit into the 1280x720 frame.
-const PLATE_W = 1920;
-const PLATE_SCALE = VIEW_W / PLATE_W; // 0.6667
-const PLATE_OFF_Y = (VIEW_H - 1280 * PLATE_SCALE) / 2; // -66.7
+// The plate is 1920x1280. It is drawn ZOOMED (not cover-fit): the crop
+// centres the painted pitch so the frame reads as a side broadcast —
+// long pitch axis across the frame, crowd band above the far touchline,
+// thin fence strip below the near one. (Re-stage pass, Ndoro 8 Dec 07:43.)
+const PLATE_SCALE = 0.8;
+const PLATE_OFF_X = -60;
+const PLATE_OFF_Y = -140;
 
 // The painted pitch's four corners, in plate pixels, fitted by eye to
 // the asphalt mass inside the fences (calibration v1 — one constant to
@@ -37,7 +40,7 @@ const QUAD_PLATE = {
 };
 
 function plateToScreen(px, py) {
-  return [px * PLATE_SCALE, py * PLATE_SCALE + PLATE_OFF_Y];
+  return [px * PLATE_SCALE + PLATE_OFF_X, py * PLATE_SCALE + PLATE_OFF_Y];
 }
 
 const QUAD = {
@@ -125,11 +128,11 @@ function groundScale(x, y) {
   return Math.abs(ax - bx) / 20;
 }
 
-// Sprite height in screen px for a standing figure at world depth y,
-// calibrated to the plate's painted crowd (~100 plate px at the far
-// fence, foreground figures ~2.2x larger).
-const SPRITE_FAR_H = 74;
-const SPRITE_NEAR_H = 162;
+// Sprite height in screen px for a standing figure at world depth y.
+// Blueprint target: players read at ±120 px on the 720p frame — the
+// range is capped to 70 (far touchline) .. 120 (near touchline).
+const SPRITE_FAR_H = 70;
+const SPRITE_NEAR_H = 120;
 export function spriteHeight(y) {
   const v = clamp(y / PITCH_H, 0, 1);
   return SPRITE_FAR_H + (SPRITE_NEAR_H - SPRITE_FAR_H) * Math.pow(v, 0.9);
@@ -186,7 +189,7 @@ function rr(ctx, x, y, w, h, r) {
 
 function drawPlate(ctx) {
   if (backdropReady) {
-    ctx.drawImage(backdrop, 0, PLATE_OFF_Y, VIEW_W, 1280 * PLATE_SCALE);
+    ctx.drawImage(backdrop, PLATE_OFF_X, PLATE_OFF_Y, 1920 * PLATE_SCALE, 1280 * PLATE_SCALE);
   } else {
     ctx.fillStyle = '#101623';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);

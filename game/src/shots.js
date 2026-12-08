@@ -103,8 +103,58 @@ function stageWide(g) {
   }
   const sikut = g.players.find((q) => q.team === 'away' && q.idx === 1);
   sikut.x = 905; sikut.y = 150;
+  // Tembok guards HIS goal line — never staged out in the middle.
+  const tembok = g.players.find((q) => q.team === 'home' && q.pos === 'keeper');
+  tembok.x = 52; tembok.y = 320;
   w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
   g.camera.wide = true;
+  w.frozen = true;
+}
+
+// Proof (not a submission shot): the re-stage composite ordered by
+// Ndoro 8 Dec 07:43 — all ten spread out, Tembok on his line, and the
+// Tiger Curve fireball mid-arc so ball + curving trail read in the
+// same frame as the full cast.
+function stageProof(g) {
+  const w = g.world;
+  resetPositions(g);
+  w.phase = 'play';
+  setClock(w, '89:52');
+  w.chain = 7; w.maxChain = 7; w.stoppage = 12;
+  w.stats.passesDone = 14; w.stats.shots = 3; w.stats.tricksDone = 4;
+  const at = (team, num, x, y) => {
+    const p = g.players.find((q) => q.team === team && q.num === num);
+    p.x = x; p.y = y;
+    return p;
+  };
+  at('home', 1, 52, 320); // Tembok — on his goal line
+  at('home', 4, 320, 200);
+  at('home', 8, 415, 430);
+  at('home', 7, 520, 180);
+  const cap = at('home', 9, 620, 300);
+  cap.facing = 0; cap.pose = 'kick';
+  at('away', 11, 770, 150);
+  at('away', 5, 845, 420);
+  at('away', 3, 905, 190);
+  at('away', 10, 960, 460);
+  const bell = at('away', 1, 1108, 330);
+  bell.dive = 0.5; bell.diveDir = 1;
+  // Facing discipline for staged frames: a sprite flipped by facing
+  // also flips its painted jersey number (a mirrored 5 reads as 2).
+  // In this frame every player faces the play to the right, so all
+  // numbers read as painted: home 1-4-7-8-9, away 1-3-5-11-10.
+  for (const p of g.players) p.facing = 0;
+  const b = g.ball;
+  b.owner = null; b.flying = true; b.jurus = true;
+  b.x = 995; b.y = 305; b.z = 30; b.vx = 900; b.vy = -40; b.vz = 110; b.curve = -160;
+  b.trail = [];
+  for (let i = 0; i < 26; i++) {
+    const f = i / 25;
+    b.trail.push({ x: 995 - f * 355, y: 305 - Math.sin(f * Math.PI) * 105 * (1 - f * 0.2) + f * 6, t: f * 0.45 });
+  }
+  w.banner = { text: 'TIGER CURVE!', sub: 'The ball becomes a fireball — no keeper stops it', kind: 'jurus', t: 0.2, dur: 99 };
+  w.events.unshift({ text: 'PASS +2s — CHAIN x7', t: 0 });
+  w.events.unshift({ text: 'JURUS READY — TIGER CURVE!', t: 0 });
   w.frozen = true;
 }
 
@@ -123,7 +173,7 @@ function stageEnd(g) {
   w.frozen = true;
 }
 
-export const SHOTS = { cover: stageCover, trick: stageTrick, wide: stageWide, end: stageEnd };
+export const SHOTS = { cover: stageCover, trick: stageTrick, wide: stageWide, end: stageEnd, proof: stageProof };
 
 export function applyShot(g, name) {
   const fn = SHOTS[name];
