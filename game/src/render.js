@@ -32,10 +32,10 @@ const PLATE_OFF_Y = (VIEW_H - 1280 * PLATE_SCALE) / 2; // -66.7
 // adjust when the main chat reviews the composite):
 //   world (0,0) far-left ... world (1200,640) near-right.
 const QUAD_PLATE = {
-  tl: [163, 195], // world (0, 0)       derived from the anchor fit below
-  tr: [1591, 676], // world (1200, 0)
-  br: [1889, 1184], // world (1200, 640)
-  bl: [713, 787], // world (0, 640)
+  tl: [810, 390], // world (0, 0)       PLASTISIN plate: corner fit,
+  tr: [1895, 745], // world (1200, 0)   cross-checked against an
+  br: [1090, 1195], // world (1200, 640) anchor fit (goals + centre
+  bl: [160, 520], // world (0, 640)     line) agreeing within ~50px
 };
 // PLATE v2's pitch runs diagonally (home goal far-left, away goal
 // near-right), so the quad was fitted through four painted anchors:
@@ -100,10 +100,16 @@ function invert3(M) {
   ];
 }
 
-const H_MAT = solveHomography(
-  [[0, 0], [PITCH_W, 0], [PITCH_W, PITCH_H], [0, PITCH_H]],
-  [QUAD.tl, QUAD.tr, QUAD.br, QUAD.bl],
-);
+// The plastisin painting's perspective is not perfectly planar, so
+// the world->screen map is an 8-point least-squares homography
+// (4 court corners + both goal mouths + both centre-line ends;
+// residuals 11-37 plate px, goals 15/27px). QUAD above documents the
+// corner-only fit, which put the away keeper inside his goal box.
+const H_MAT = [
+  [2.063749e-01, -7.178300e-01, 5.418306e+02],
+  [7.535366e-02, 8.910611e-02, 1.850625e+02],
+  [-3.145284e-04, -2.746577e-04, 1.000000e+00]
+];
 const H_INV = invert3(H_MAT);
 
 function applyH(M, x, y) {
@@ -114,15 +120,42 @@ function applyH(M, x, y) {
   ];
 }
 
-/** Project a world ground point to screen pixels. */
+/** Project a world ground point to screen pixels (plate + camera). */
 export function project(x, y) {
+  const [px, py] = applyH(H_MAT, x, y);
+  return [(px - CAM.x) * CAM.z + VIEW_W / 2, (py - CAM.y) * CAM.z + VIEW_H / 2];
+}
+
+function projectRaw(x, y) {
   return applyH(H_MAT, x, y);
 }
 
-/** Inverse projection for mouse aim. */
+/** Inverse projection for mouse aim (camera inverse, then plate). */
 export function screenToWorld(g, mx, my) {
-  const [x, y] = applyH(H_INV, mx, my);
+  const px = (mx - VIEW_W / 2) / CAM.z + CAM.x;
+  const py = (my - VIEW_H / 2) / CAM.z + CAM.y;
+  const [x, y] = applyH(H_INV, px, py);
   return { x: clamp(x, 0, PITCH_W), y: clamp(y, 0, PITCH_H) };
+}
+
+// --- broadcast camera (Plastisin prompt §4) ------------------------------
+// The camera frames ~70% of the pitch and follows the ball smoothly;
+// staged shots pin it through g.camSnap. It is a pure view transform:
+// physics, AI and the plate homography are untouched.
+const CAM = { x: VIEW_W / 2, y: VIEW_H / 2, z: 1.15 };
+const CAM_ZOOM = 1.15;
+function updateCam(g, dt) {
+  if (g.camSnap) {
+    CAM.x = g.camSnap.x; CAM.y = g.camSnap.y; CAM.z = g.camSnap.z;
+    return;
+  }
+  const [bx, by] = projectRaw(g.ball.x, g.ball.y);
+  const tx = clamp(bx, 520, 760);
+  const ty = clamp(by, 320, 450);
+  const k = Math.min(1, (dt || 0.016) * 3);
+  CAM.x += (tx - CAM.x) * k;
+  CAM.y += (ty - CAM.y) * k;
+  CAM.z += (CAM_ZOOM - CAM.z) * k;
 }
 
 // Local ground scale (screen px per world unit) at a point — sizes the
@@ -130,7 +163,7 @@ export function screenToWorld(g, mx, my) {
 function groundScale(x, y) {
   const [ax] = applyH(H_MAT, x + 10, y);
   const [bx] = applyH(H_MAT, x - 10, y);
-  return Math.abs(ax - bx) / 20;
+  return Math.abs(ax - bx) / 20 * CAM.z;
 }
 
 // Area scale of the projection at a point (geometric mean of the two
@@ -145,13 +178,16 @@ function detScale(x, y) {
   const dudy = (M[0][1] - u * M[2][1]) / w;
   const dvdx = (M[1][0] - v * M[2][0]) / w;
   const dvdy = (M[1][1] - v * M[2][1]) / w;
-  return Math.sqrt(Math.abs(dudx * dvdy - dudy * dvdx));
+  return Math.sqrt(Math.abs(dudx * dvdy - dudy * dvdx)) * CAM.z;
 }
 
 // Figure height in screen px at a world position: ±120 px target on
 // the 720p frame at mid-pitch, following the plate's own perspective.
 export function figureHeight(x, y) {
-  return clamp(185 * detScale(x, y), 70, 150);
+  // The plastisin plate's perspective gradient is steep (detScale
+  // 0.38 far .. 0.86 near); a compressed power curve keeps the whole
+  // roster in the ±120px band the blueprint asks for.
+  return clamp(138 * Math.pow(detScale(x, y) / CAM.z, 0.44) * CAM.z, 80, 150);
 }
 
 // Sprite height in screen px for a standing figure at world depth y.
@@ -169,6 +205,14 @@ const backdrop = new Image();
 backdrop.src = 'assets/backdrop.jpg';
 let backdropReady = false;
 backdrop.onload = () => { backdropReady = true; };
+const ballImg = new Image();
+let ballReady = false;
+ballImg.onload = () => { ballReady = true; };
+ballImg.src = 'assets/ball.png';
+const ballFireImg = new Image();
+let ballFireReady = false;
+ballFireImg.onload = () => { ballFireReady = true; };
+ballFireImg.src = 'assets/ball-fire.png';
 
 // Sprite registry: files the main chat drops into game/assets/sprites/.
 // Missing files simply leave the calibration placeholder in place.
@@ -213,15 +257,17 @@ function playerSprite(p) {
 // so drawPlayer re-draws the number from the unflipped art (NUMRECT,
 // fractions of the sprite box) whenever a sprite is flipped.
 const ORIENT = {
-  'home-1': 'L', 'home-4': 'R', 'home-7': 'R', 'home-8': 'R', 'home-9': 'R',
+  'home-1': 'R', 'home-4': 'R', 'home-7': 'R', 'home-8': 'R', 'home-9': 'R',
   'away-1': 'F', 'away-3': 'R', 'away-5': 'R', 'away-10': 'R', 'away-11': 'R',
 };
 const NUMRECT = {
-  'home-1': [0.34, 0.28, 0.46, 0.44], 'home-4': [0.36, 0.28, 0.54, 0.46],
-  'home-7': [0.48, 0.40, 0.62, 0.54], 'home-8': [0.34, 0.28, 0.48, 0.46],
-  'home-9': [0.42, 0.31, 0.57, 0.49], 'away-3': [0.38, 0.35, 0.52, 0.52],
-  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.485, 0.34, 0.665, 0.49],
-  'away-11': [0.40, 0.31, 0.57, 0.47],
+  // Measured on the plastisin cuts (digit-cluster detection, then
+  // verified visually on an overlay strip of all ten sprites).
+  'home-1': [0.489, 0.303, 0.647, 0.499], 'home-4': [0.389, 0.284, 0.645, 0.452],
+  'home-7': [0.386, 0.382, 0.598, 0.518], 'home-8': [0.415, 0.307, 0.681, 0.466],
+  'home-9': [0.331, 0.295, 0.452, 0.452], 'away-3': [0.42, 0.459, 0.581, 0.638],
+  'away-5': [0.357, 0.461, 0.6, 0.622], 'away-10': [0.46, 0.411, 0.634, 0.553],
+  'away-11': [0.465, 0.386, 0.623, 0.514],
 };
 
 // Per-sprite height compensation: Si Pamer's painted runner leans
@@ -243,34 +289,16 @@ function playerSpriteKey(p) {
   return null;
 }
 
-// LIVE FACING RULE (Ndoro, 8 Dec): keepers always face the ball; a
-// player whose team is defending — or who is near a loose ball —
-// faces the ball or its carrier; the carrier and his support face
-// the goal they attack; everyone else follows his movement. The
-// flip is presentational only: gameplay keeps using p.facing.
+// FACING (Master Prompt v3 §5 + locked v2 role semantics): the flip
+// is decided in the update phase by updateFacingAll (players.js) —
+// dead zone 24, face lock 0.25 s, keeper reads the shot trajectory.
+// This function only READS p.faceRight and the sprite's painted
+// orientation; it computes no target and mutates nothing.
 function facingFlip(g, p, key) {
   const orient = ORIENT[key];
   if (!orient || orient === 'F') return false;
-  const b = g.ball;
-  let tx;
-  if (p.pos === 'keeper') tx = b.owner ? b.owner.x : b.x;
-  else if (b.owner === p) tx = p.team === 'home' ? 1200 : 0;
-  else if (b.owner) tx = b.owner.team !== p.team ? b.owner.x : (p.team === 'home' ? 1200 : 0);
-  else if (Math.abs(b.x - p.x) < 300 && Math.abs(b.y - p.y) < 300) tx = b.x;
-  else tx = p.x + (Math.abs(p.vx || 0) > 5 ? p.vx : (p.team === 'home' ? 60 : -60));
-  const wantRight = tx >= p.x;
-  // Sticky facing with hysteresis (Ndoro's flicker fix, 8 Dec): the
-  // target computation above is unchanged, but the flip only APPLIES
-  // on a clear 24-unit crossing, and after any turn the facing locks
-  // for 0.25s of world time — a defender chasing or overshooting the
-  // carrier no longer strobes left/right frame by frame.
-  if (p.faceRight === undefined) p.faceRight = wantRight;
-  else if (wantRight !== p.faceRight && Math.abs(tx - p.x) > 24
-    && g.world.time >= (p.faceLockT || 0)) {
-    p.faceRight = wantRight;
-    p.faceLockT = g.world.time + 0.25;
-  }
-  return orient === 'R' ? !p.faceRight : p.faceRight;
+  const faceRight = p.faceRight !== undefined ? p.faceRight : p.team === 'home';
+  return orient === 'R' ? !faceRight : faceRight;
 }
 
 // --- camera (kept for API compatibility; the plate is a fixed frame) ----
@@ -287,7 +315,9 @@ function rr(ctx, x, y, w, h, r) {
 
 function drawPlate(ctx) {
   if (backdropReady) {
-    ctx.drawImage(backdrop, PLATE_OFF_X, PLATE_OFF_Y, 1920 * PLATE_SCALE, 1280 * PLATE_SCALE);
+    const dx = (PLATE_OFF_X - CAM.x) * CAM.z + VIEW_W / 2;
+    const dy = (PLATE_OFF_Y - CAM.y) * CAM.z + VIEW_H / 2;
+    ctx.drawImage(backdrop, dx, dy, 1920 * PLATE_SCALE * CAM.z, 1280 * PLATE_SCALE * CAM.z);
   } else {
     ctx.fillStyle = '#101623';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -409,13 +439,30 @@ function drawBall(ctx, g) {
     aura.addColorStop(1, 'rgba(255,60,10,0)');
     ctx.fillStyle = aura;
     ctx.beginPath(); ctx.arc(sx, sy, r * 3.4 * flick, 0, Math.PI * 2); ctx.fill();
-    // The fireball itself: white-hot core, orange body, red rim.
+    // The fireball itself: the plastisin fire-ball asset when it is
+    // loaded (clear ball shape inside the flames, per the dossier);
+    // the painted circles below remain as the loading fallback.
+    if (ballFireReady) {
+      const fs = r * 3.2;
+      // Dark rim behind the fireball: at thumbnail size the bright
+      // ball used to melt into the keeper's bright glove (Ndoro's
+      // judge note); the rim keeps the ball its own silhouette.
+      ctx.fillStyle = 'rgba(24,8,2,0.55)';
+      ctx.beginPath(); ctx.arc(sx, sy, fs * 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(ballFireImg, sx - fs / 2, sy - fs / 2, fs, fs);
+      return;
+    }
     ctx.fillStyle = '#ff7a1e';
     ctx.beginPath(); ctx.arc(sx, sy, r * 1.45, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffb03a';
     ctx.beginPath(); ctx.arc(sx, sy, r * 1.12, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff3c4';
     ctx.beginPath(); ctx.arc(sx, sy, r * 0.66, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  if (ballReady) {
+    const bs = r * 2.25;
+    ctx.drawImage(ballImg, sx - bs / 2, sy - bs / 2, bs, bs);
     return;
   }
   ctx.fillStyle = '#f7f4ec';
@@ -441,6 +488,7 @@ function drawFloats(ctx, g) {
 export function render(g, dt) {
   const ctx = g.ctx;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  updateCam(g, dt);
   drawPlate(ctx);
   const sorted = [...g.players].sort((a, b) => a.y - b.y);
   for (const p of sorted) drawPlayer(ctx, g, p);

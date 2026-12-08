@@ -14,6 +14,7 @@ function setClock(w, mmss) {
 // (Ndoro, 8 Dec 10:21): all ten on the diagonal pitch, fireball arcing
 // to the painted away goal.
 function stageCover(g) {
+  g.camSnap = { x: 700, y: 400, z: 1.08 };
   const w = g.world;
   resetPositions(g);
   w.phase = 'play';
@@ -26,9 +27,9 @@ function stageCover(g) {
     return p;
   };
   at('home', 1, 24, 320); // Tembok — in his painted goal mouth
-  at('home', 4, 320, 200);
-  at('home', 8, 415, 430);
-  at('home', 7, 520, 180);
+  at('home', 4, 300, 265);
+  at('home', 8, 375, 460);
+  at('home', 7, 450, 140);
   const cap = at('home', 9, 620, 300);
   cap.facing = 0; cap.pose = 'kick';
   at('away', 11, 770, 150);
@@ -51,7 +52,9 @@ function stageCover(g) {
     const f = i / 25;
     b.trail.push({ x: 995 - f * 355, y: 305 - Math.sin(f * Math.PI) * 105 * (1 - f * 0.2) + f * 6, t: f * 0.45 });
   }
-  w.banner = { text: 'TIGER CURVE!', sub: 'The ball becomes a fireball — no keeper stops it', kind: 'jurus', t: 0.2, dur: 99 };
+  // The popup steps left of the ball-keeper axis and out of TIME
+  // LEFT's column: one dominant element per column (Ndoro's note).
+  w.banner = { text: 'TIGER CURVE!', sub: 'The ball becomes a fireball — no keeper stops it', kind: 'jurus', t: 0.2, dur: 99, dx: -215, dy: 6 };
   w.events.unshift({ text: 'PASS +2s — CHAIN x7', t: 0 });
   w.events.unshift({ text: 'RAINBOW FLICK +2 CHAIN', t: 0 });
   w.events.unshift({ text: 'JURUS READY — TIGER CURVE!', t: 0 });
@@ -62,6 +65,7 @@ function stageCover(g) {
 // stunned Si Licik — the named move must read in the frame (Ndoro
 // 04:09: one shot is a signature jurus moment, name in HUD/log).
 function stageTrick(g) {
+  g.camSnap = { x: 580, y: 330, z: 1.3 };
   const w = g.world;
   resetPositions(g);
   w.phase = 'play';
@@ -74,8 +78,8 @@ function stageTrick(g) {
     return p;
   };
   at('home', 1, 24, 320);
-  at('home', 4, 350, 150);
-  at('home', 8, 265, 415);
+  at('home', 4, 300, 300);
+  at('home', 8, 215, 380);
   const kilat = at('home', 7, 560, 240);
   kilat.hasBall = true; kilat.spinT = 0.4; kilat.trickT = 0.6; kilat.trickName = 'WHIRLWIND LEGS';
   at('home', 9, 385, 485);
@@ -99,6 +103,7 @@ function stageTrick(g) {
 // Wide: match flow in one frame — both painted goals, both teams,
 // ball in play, scoreboard and clock readable.
 function stageWide(g) {
+  g.camSnap = { x: 690, y: 395, z: 1.12 };
   const w = g.world;
   resetPositions(g);
   w.phase = 'play';
@@ -111,7 +116,7 @@ function stageWide(g) {
     return p;
   };
   at('home', 1, 24, 320); // Tembok — in his painted goal mouth
-  at('home', 4, 300, 180);
+  at('home', 4, 280, 240);
   at('home', 8, 330, 470);
   at('home', 7, 520, 170);
   const cap = at('home', 9, 620, 300);
@@ -132,6 +137,7 @@ function stageWide(g) {
 
 // End: the full-time screen after the comeback, 2-1, with the stats.
 function stageEnd(g) {
+  g.camSnap = { x: 640, y: 360, z: 1 };
   const w = g.world;
   w.phase = 'fulltime';
   w.endKind = 'comeback';

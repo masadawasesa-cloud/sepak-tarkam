@@ -3,7 +3,7 @@
 import { VIEW_W, VIEW_H, PITCH_W, PITCH_H, TRICKS } from './config.js';
 import { mulberry32, clamp, dist } from './random.js';
 import { createWorld, tickWorld, scoreGoal, jurusReady } from './world.js';
-import { createPlayers, updatePlayers, resetPositions, controlledPlayer, keeperOf } from './players.js';
+import { createPlayers, updatePlayers, updateFacingAll, resetPositions, controlledPlayer, keeperOf } from './players.js';
 import { createBall, updateBall, passBall, shootBall } from './ball.js';
 import { createInput, attachInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -159,6 +159,7 @@ function update(dt) {
   if (w.phase === 'play' && !g.paused) {
     updatePlayers(g, dt);
     updateBall(g, dt);
+    if (!w.frozen) updateFacingAll(g);
     g.audio.crowd(w.chain);
   }
   if (w.phase === 'goal' && w.phaseT > 2.6) {
@@ -202,6 +203,7 @@ function frame(now) {
 if (g.shotName) {
   g.world.phase = 'play';
   applyShot(g, g.shotName);
+  updateFacingAll(g); // fixtures: facing state is computed once, up front
   g.world.phase = g.shotName === 'end' ? 'fulltime' : 'play';
 }
 

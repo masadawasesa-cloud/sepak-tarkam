@@ -284,3 +284,43 @@ export function resetPositions(g) {
   g.ball.x = cap.x + 16; g.ball.y = cap.y;
   g.ball.vx = 0; g.ball.vy = 0; g.ball.flying = false; g.ball.z = 0;
 }
+
+// FACING — decided here, in the update phase (Master Prompt v3 §5 code
+// contract), never in the renderer. Targets follow the locked role
+// semantics (v2 §5, Ndoro's orders of 8 Dec): a keeper facing a shot
+// reads its trajectory; defenders and near-ball players read the
+// carrier/ball (loose ball: its intercept); the carrier and his
+// support read the goal they attack; everyone else follows movement.
+// Mechanics: a 24-world-unit dead zone on the target plus a 0.25 s
+// lock after every turn — a sprite can never flip-flop per frame.
+// render.js only reads p.faceRight.
+export function updateFacingAll(g) {
+  const w = g.world, b = g.ball, t = w.time;
+  for (const p of g.players) {
+    if (p.faceRight === undefined) p.faceRight = p.team === 'home';
+    let tx;
+    if (p.pos === 'keeper') {
+      if (!b.owner && b.flying) {
+        const goalX = p.team === 'home' ? 0 : PITCH_W;
+        const toward = (goalX - b.x) * (b.vx || 0) > 0;
+        tx = toward ? clamp(b.x + (b.vx || 0) * 0.35, 0, PITCH_W) : b.x;
+      } else tx = b.owner ? b.owner.x : b.x;
+    } else if (b.owner === p) tx = p.team === 'home' ? PITCH_W : 0;
+    else if (b.owner) tx = b.owner.team !== p.team ? b.owner.x : (p.team === 'home' ? PITCH_W : 0);
+    else if (Math.abs(b.x - p.x) < 300 && Math.abs(b.y - p.y) < 300) {
+      const sp = Math.hypot(b.vx || 0, b.vy || 0);
+      if (b.flying && sp > 1) {
+        const tLead = clamp(dist(p.x, p.y, b.x, b.y) / sp, 0, 0.35);
+        tx = b.x + (b.vx || 0) * tLead;
+      } else tx = b.x;
+    } else tx = p.x + (Math.abs(p.vx || 0) > 5 ? p.vx : (p.team === 'home' ? 60 : -60));
+    const dx = tx - p.x;
+    if (Math.abs(dx) <= 24) continue;           // dead zone
+    if (t < (p.faceLockUntil || 0)) continue;   // hysteresis lock
+    const want = dx > 0;
+    if (want !== p.faceRight) {
+      p.faceRight = want;
+      p.faceLockUntil = t + 0.25;
+    }
+  }
+}

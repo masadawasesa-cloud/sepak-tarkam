@@ -142,7 +142,7 @@ export function drawHud(g) {
     const alpha = b.t > b.dur - 0.4 ? Math.max(0, (b.dur - b.t) / 0.4) : 1;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(640, 175);
+    ctx.translate(640 + (b.dx || 0), 175 + (b.dy || 0));
     ctx.scale(k, k);
     const col = b.kind === 'goal' || b.kind === 'jurus' ? '#ffd94a' : b.kind === 'bad' ? '#ff5a4a' : '#7ee7ff';
     text(ctx, b.text, 0, -10, 52, col, 'center');
