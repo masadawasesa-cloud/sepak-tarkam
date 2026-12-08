@@ -42,6 +42,8 @@ function stageCover(g) {
   // Every player faces the play to the right, so all numbers read as
   // painted: home 1-4-7-8-9, away 1-3-5-11-10.
   for (const p of g.players) p.facing = 0;
+  // Si Pelari turns to face the play: 11 is mirror-safe.
+  g.players.find((q) => q.team === 'away' && q.num === 11).facing = Math.PI;
   const b = g.ball;
   b.owner = null; b.flying = true; b.jurus = true;
   b.x = 995; b.y = 305; b.z = 30; b.vx = 900; b.vy = -40; b.vz = 110; b.curve = -160;
@@ -85,6 +87,8 @@ function stageTrick(g) {
   at('away', 10, 980, 420);
   at('away', 1, 1108, 330);
   for (const p of g.players) p.facing = 0;
+  // Si Pelari turns to face the play: 11 is mirror-safe.
+  g.players.find((q) => q.team === 'away' && q.num === 11).facing = Math.PI;
   const b = g.ball;
   b.owner = kilat; b.x = kilat.x + 16; b.y = kilat.y; b.z = 0;
   w.banner = { text: 'WHIRLWIND LEGS!', sub: 'Kaki Kilat spins past his man — +2 CHAIN', kind: 'jurus', t: 0.2, dur: 99 };
@@ -120,6 +124,8 @@ function stageWide(g) {
   at('away', 10, 950, 470);
   at('away', 1, 1108, 330);
   for (const p of g.players) p.facing = 0;
+  // Si Pelari turns to face the play: 11 is mirror-safe.
+  g.players.find((q) => q.team === 'away' && q.num === 11).facing = Math.PI;
   const b = g.ball;
   b.owner = cap; b.x = cap.x + 16; b.y = cap.y;
   w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
@@ -139,6 +145,7 @@ function stageEnd(g) {
   w.stats = { passes: 18, passesDone: 18, shots: 6, tricks: 5, tricksDone: 5, tackles: 3 };
   w.style = 23;
   w.goalChain = [{ team: 'home', chain: 6 }, { team: 'home', chain: 8 }];
+  for (const p of g.players) p.facing = 0;
   w.frozen = true;
 }
 
