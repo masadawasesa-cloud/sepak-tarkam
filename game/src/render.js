@@ -20,24 +20,29 @@ import { VIEW_W, VIEW_H, PITCH_W, PITCH_H, TEAMS } from './config.js';
 import { clamp } from './random.js';
 
 // --- plate geometry -------------------------------------------------------
-// The plate is 1920x1280. It is drawn ZOOMED (not cover-fit): the crop
-// centres the painted pitch so the frame reads as a side broadcast —
-// long pitch axis across the frame, crowd band above the far touchline,
-// thin fence strip below the near one. (Re-stage pass, Ndoro 8 Dec 07:43.)
-const PLATE_SCALE = 0.8;
-const PLATE_OFF_X = -60;
-const PLATE_OFF_Y = -140;
+// The plate is 1920x1280, drawn cover-fit into the 1280x720 frame.
+// PLATE v2 (8 Dec, Ndoro's direction correction): both goals are
+// painted into the plate itself — no composited goal cutout.
+const PLATE_SCALE = VIEW_W / 1920; // 0.6667
+const PLATE_OFF_X = 0;
+const PLATE_OFF_Y = (VIEW_H - 1280 * PLATE_SCALE) / 2; // -66.7
 
 // The painted pitch's four corners, in plate pixels, fitted by eye to
 // the asphalt mass inside the fences (calibration v1 — one constant to
 // adjust when the main chat reviews the composite):
 //   world (0,0) far-left ... world (1200,640) near-right.
 const QUAD_PLATE = {
-  tl: [560, 610], // world (0, 0)       home end, far side — on the painted far touchline
-  tr: [1560, 560], // world (1200, 0)   away end, far side — just past the painted goal
-  br: [1600, 905], // world (1200, 640) away end, near side
-  bl: [330, 1010], // world (0, 640)     home end, near side
+  tl: [163, 195], // world (0, 0)       derived from the anchor fit below
+  tr: [1591, 676], // world (1200, 0)
+  br: [1889, 1184], // world (1200, 640)
+  bl: [713, 787], // world (0, 640)
 };
+// PLATE v2's pitch runs diagonally (home goal far-left, away goal
+// near-right), so the quad was fitted through four painted anchors:
+// (0,320)->(465,520) home goal mouth, (1200,320)->(1755,955) away
+// goal mouth, (600,0)->(875,435) and (600,640)->(1300,985) the two
+// ends of the painted centre line. The corners above are what that
+// homography derives; every gameplay check point lands on the asphalt.
 
 function plateToScreen(px, py) {
   return [px * PLATE_SCALE + PLATE_OFF_X, py * PLATE_SCALE + PLATE_OFF_Y];
@@ -128,6 +133,27 @@ function groundScale(x, y) {
   return Math.abs(ax - bx) / 20;
 }
 
+// Area scale of the projection at a point (geometric mean of the two
+// axis scales) — PLATE v2's perspective runs along the diagonal, so
+// figure size follows position, not depth alone.
+function detScale(x, y) {
+  const M = H_MAT;
+  const w = M[2][0] * x + M[2][1] * y + M[2][2];
+  const u = (M[0][0] * x + M[0][1] * y + M[0][2]) / w;
+  const v = (M[1][0] * x + M[1][1] * y + M[1][2]) / w;
+  const dudx = (M[0][0] - u * M[2][0]) / w;
+  const dudy = (M[0][1] - u * M[2][1]) / w;
+  const dvdx = (M[1][0] - v * M[2][0]) / w;
+  const dvdy = (M[1][1] - v * M[2][1]) / w;
+  return Math.sqrt(Math.abs(dudx * dvdy - dudy * dvdx));
+}
+
+// Figure height in screen px at a world position: ±120 px target on
+// the 720p frame at mid-pitch, following the plate's own perspective.
+export function figureHeight(x, y) {
+  return clamp(185 * detScale(x, y), 70, 150);
+}
+
 // Sprite height in screen px for a standing figure at world depth y.
 // Blueprint target: players read at ±120 px on the 720p frame — the
 // range is capped to 70 (far touchline) .. 120 (near touchline).
@@ -162,26 +188,6 @@ for (const team of ['home', 'away']) {
 }
 loadSprite('away-10-bicycle', 'away-10-bicycle.png');
 loadSprite('home-1-dive', 'home-1-dive.png');
-
-// The KaliGesing goal is NOT in the painted plate (the painting crops
-// the home end), so the main chat painted a matching goal cutout; it
-// is composited onto the plate at the home goal line.
-const goalImg = new Image();
-goalImg.src = 'assets/goal-home.png';
-let goalReady = false;
-goalImg.onload = () => { goalReady = true; };
-
-function drawHomeGoal(ctx) {
-  if (!goalReady) return;
-  const [gx, gy] = project(6, 320);
-  const h = spriteHeight(320) * 1.62;
-  const w = h * (goalImg.width / goalImg.height);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(gx, gy + 3, w * 0.52, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.drawImage(goalImg, gx - w / 2, gy - h, w, h);
-}
 
 function playerSprite(p) {
   // BRICK WALL in action: while Tembok dives he wears his painted
@@ -225,7 +231,7 @@ function drawPlate(ctx) {
 
 function drawPlayer(ctx, g, p) {
   const [sx, sy] = project(p.x, p.y);
-  const h = spriteHeight(p.y) * (p.pos === 'keeper' ? 1.24 : 1);
+  const h = figureHeight(p.x, p.y) * (p.pos === 'keeper' ? 1.24 : 1);
   const gs = groundScale(p.x, p.y);
   // Ground shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
@@ -359,7 +365,6 @@ export function render(g, dt) {
   const ctx = g.ctx;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   drawPlate(ctx);
-  drawHomeGoal(ctx);
   const sorted = [...g.players].sort((a, b) => a.y - b.y);
   for (const p of sorted) drawPlayer(ctx, g, p);
   drawBall(ctx, g);
