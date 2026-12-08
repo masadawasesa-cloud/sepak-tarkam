@@ -105,7 +105,7 @@ function stageWide(g) {
   sikut.x = 905; sikut.y = 150;
   // Tembok guards HIS goal line — never staged out in the middle.
   const tembok = g.players.find((q) => q.team === 'home' && q.pos === 'keeper');
-  tembok.x = 24; tembok.y = 320;
+  tembok.x = 6; tembok.y = 320;
   w.events.unshift({ text: 'PASS +2s — CHAIN x3', t: 0 });
   g.camera.wide = true;
   w.frozen = true;
@@ -127,7 +127,7 @@ function stageProof(g) {
     p.x = x; p.y = y;
     return p;
   };
-  at('home', 1, 24, 320); // Tembok — centred on his goal line, in front of the goal
+  at('home', 1, 6, 320); // Tembok — centred in his goal mouth, on the line
   at('home', 4, 320, 200);
   at('home', 8, 415, 430);
   at('home', 7, 520, 180);

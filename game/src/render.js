@@ -174,7 +174,7 @@ goalImg.onload = () => { goalReady = true; };
 function drawHomeGoal(ctx) {
   if (!goalReady) return;
   const [gx, gy] = project(6, 320);
-  const h = spriteHeight(320) * 1.5;
+  const h = spriteHeight(320) * 1.62;
   const w = h * (goalImg.width / goalImg.height);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
