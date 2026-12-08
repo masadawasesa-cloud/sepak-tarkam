@@ -208,6 +208,55 @@ function playerSprite(p) {
   return null;
 }
 
+// Painted facing of each sprite: 'R' front points right, 'L' left,
+// 'F' front-on. Flipping a sprite mirrors its painted jersey number,
+// so drawPlayer re-draws the number from the unflipped art (NUMRECT,
+// fractions of the sprite box) whenever a sprite is flipped.
+const ORIENT = {
+  'home-1': 'L', 'home-4': 'R', 'home-7': 'R', 'home-8': 'R', 'home-9': 'R',
+  'away-1': 'F', 'away-3': 'R', 'away-5': 'R', 'away-10': 'L', 'away-11': 'R',
+};
+const NUMRECT = {
+  'home-1': [0.34, 0.28, 0.46, 0.44], 'home-4': [0.36, 0.28, 0.54, 0.46],
+  'home-7': [0.48, 0.40, 0.62, 0.54], 'home-8': [0.34, 0.28, 0.48, 0.46],
+  'home-9': [0.42, 0.31, 0.57, 0.49], 'away-3': [0.38, 0.35, 0.52, 0.52],
+  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.36, 0.31, 0.57, 0.49],
+  'away-11': [0.40, 0.31, 0.57, 0.47],
+};
+
+function playerSpriteKey(p) {
+  if (p.team === 'home' && p.pos === 'keeper' && (p.dive || 0) > 0.02) {
+    const d = SPRITES['home-1-dive'];
+    if (d && d.ready) return 'home-1-dive';
+  }
+  if (p.team === 'away' && p.num === 10 && (p.kickFlash || 0) > 0) {
+    const b = SPRITES['away-10-bicycle'];
+    if (b && b.ready) return 'away-10-bicycle';
+  }
+  const keys = [p.team + '-' + p.num, p.team + (p.pos === 'keeper' ? '-keeper' : '-player')];
+  for (const k of keys) if (SPRITES[k] && SPRITES[k].ready) return k;
+  return null;
+}
+
+// LIVE FACING RULE (Ndoro, 8 Dec): keepers always face the ball; a
+// player whose team is defending — or who is near a loose ball —
+// faces the ball or its carrier; the carrier and his support face
+// the goal they attack; everyone else follows his movement. The
+// flip is presentational only: gameplay keeps using p.facing.
+function facingFlip(g, p, key) {
+  const orient = ORIENT[key];
+  if (!orient || orient === 'F') return false;
+  const b = g.ball;
+  let tx;
+  if (p.pos === 'keeper') tx = b.owner ? b.owner.x : b.x;
+  else if (b.owner === p) tx = p.team === 'home' ? 1200 : 0;
+  else if (b.owner) tx = b.owner.team !== p.team ? b.owner.x : (p.team === 'home' ? 1200 : 0);
+  else if (Math.abs(b.x - p.x) < 300 && Math.abs(b.y - p.y) < 300) tx = b.x;
+  else tx = p.x + (Math.abs(p.vx || 0) > 5 ? p.vx : (p.team === 'home' ? 60 : -60));
+  const wantRight = tx >= p.x;
+  return orient === 'R' ? !wantRight : wantRight;
+}
+
 // --- camera (kept for API compatibility; the plate is a fixed frame) ----
 export function createCamera() {
   return { x: PITCH_W / 2, y: PITCH_H / 2, wide: true };
@@ -246,6 +295,8 @@ function drawPlayer(ctx, g, p) {
     ctx.stroke();
   }
   const img = playerSprite(p);
+  const skey = playerSpriteKey(p);
+  const flip = img ? facingFlip(g, p, skey) : false;
   const isDiveCut = img && SPRITES['home-1-dive'] && img === SPRITES['home-1-dive'].img;
   if (img) {
     // Sprite anchored at the feet, flipped by facing, squashed a touch
@@ -260,9 +311,18 @@ function drawPlayer(ctx, g, p) {
       ctx.rotate(((0.55 - p.spinT) / 0.55) * Math.PI * 2 * (Math.cos(p.facing) >= 0 ? 1 : -1));
       ctx.translate(0, h / 2);
     }
-    ctx.scale(Math.cos(p.facing) >= 0 ? 1 : -1, 1);
+    ctx.scale(flip ? -1 : 1, 1);
     ctx.drawImage(img, -wpx / 2, -h, wpx, h);
     ctx.restore();
+    if (flip && !(p.dive > 0) && !(p.spinT > 0) && NUMRECT[skey]) {
+      // Re-draw the jersey number from the unflipped art, exactly
+      // over its mirrored position, so the digit never reads mirrored.
+      const [fx0, fy0, fx1, fy1] = NUMRECT[skey];
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      ctx.drawImage(img, fx0 * iw, fy0 * ih, (fx1 - fx0) * iw, (fy1 - fy0) * ih,
+        sx + wpx / 2 - fx1 * wpx, sy - h + fy0 * h, (fx1 - fx0) * wpx, (fy1 - fy0) * h);
+    }
   } else {
     // Calibration placeholder: team marker disc + number at the
     // sprite's chest height, tag at its head height.

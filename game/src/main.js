@@ -14,6 +14,7 @@ import { tryIronHeadPass, updateJurus } from './jurus.js';
 import { applyShot, stateText } from './shots.js';
 
 const params = new URLSearchParams(location.search);
+const FREEZE_AT = parseFloat(params.get('freezeat') || '0');
 const seed = parseInt(params.get('seed') || '90', 10) || 90;
 
 const canvas = document.getElementById('game');
@@ -176,6 +177,9 @@ function update(dt) {
   for (const e of g.effects) e.t += dt;
   g.effects = g.effects.filter((e) => e.t < e.dur);
   tickWorld(w, dt);
+  // Dev hook: ?freezeat=<world seconds> halts the world mid-play so
+  // a headless capture can inspect a genuine live frame.
+  if (FREEZE_AT > 0 && w.time >= FREEZE_AT) w.frozen = true;
 }
 
 let last = performance.now();
