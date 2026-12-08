@@ -75,12 +75,12 @@ function stageTrick(g) {
   };
   at('home', 1, 24, 320);
   at('home', 4, 350, 150);
-  at('home', 8, 300, 470);
+  at('home', 8, 265, 415);
   const kilat = at('home', 7, 560, 240);
   kilat.hasBall = true; kilat.spinT = 0.4; kilat.trickT = 0.6; kilat.trickName = 'WHIRLWIND LEGS';
-  at('home', 9, 430, 430);
+  at('home', 9, 385, 485);
   at('away', 11, 715, 205);
-  const foe = at('away', 5, 485, 255);
+  const foe = at('away', 5, 430, 300);
   foe.stun = 1.5;
   at('away', 3, 880, 300);
   at('away', 10, 980, 420);
@@ -117,7 +117,7 @@ function stageWide(g) {
   const cap = at('home', 9, 620, 300);
   cap.hasBall = true;
   at('away', 11, 760, 140);
-  at('away', 5, 520, 430);
+  at('away', 5, 545, 330);
   at('away', 3, 845, 215);
   at('away', 10, 700, 470);
   at('away', 1, 1108, 330);

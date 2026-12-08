@@ -224,6 +224,11 @@ const NUMRECT = {
   'away-11': [0.40, 0.31, 0.57, 0.47],
 };
 
+// Per-sprite height compensation: Si Pamer's painted runner leans
+// diagonally, so at equal box height his body reads ~2/3 of a
+// teammate's. 1.25 puts him in the same ±120px band at his depth.
+const SPRITE_SCALE = { 'away-10': 1.25 };
+
 function playerSpriteKey(p) {
   if (p.team === 'home' && p.pos === 'keeper' && (p.dive || 0) > 0.02) {
     const d = SPRITES['home-1-dive'];
@@ -280,7 +285,9 @@ function drawPlate(ctx) {
 
 function drawPlayer(ctx, g, p) {
   const [sx, sy] = project(p.x, p.y);
-  const h = figureHeight(p.x, p.y) * (p.pos === 'keeper' ? 1.24 : 1);
+  const skey = playerSpriteKey(p);
+  const h = figureHeight(p.x, p.y) * (p.pos === 'keeper' ? 1.24 : 1)
+    * (SPRITE_SCALE[skey] || 1);
   const gs = groundScale(p.x, p.y);
   // Ground shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
@@ -295,7 +302,6 @@ function drawPlayer(ctx, g, p) {
     ctx.stroke();
   }
   const img = playerSprite(p);
-  const skey = playerSpriteKey(p);
   const flip = img ? facingFlip(g, p, skey) : false;
   const isDiveCut = img && SPRITES['home-1-dive'] && img === SPRITES['home-1-dive'].img;
   if (img) {
