@@ -161,8 +161,35 @@ for (const team of ['home', 'away']) {
   for (const n of [1, 3, 4, 5, 7, 8, 9, 10, 11]) loadSprite(team + '-' + n, team + '-' + n + '.png');
 }
 loadSprite('away-10-bicycle', 'away-10-bicycle.png');
+loadSprite('home-1-dive', 'home-1-dive.png');
+
+// The KaliGesing goal is NOT in the painted plate (the painting crops
+// the home end), so the main chat painted a matching goal cutout; it
+// is composited onto the plate at the home goal line.
+const goalImg = new Image();
+goalImg.src = 'assets/goal-home.png';
+let goalReady = false;
+goalImg.onload = () => { goalReady = true; };
+
+function drawHomeGoal(ctx) {
+  if (!goalReady) return;
+  const [gx, gy] = project(6, 320);
+  const h = spriteHeight(320) * 1.5;
+  const w = h * (goalImg.width / goalImg.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(gx, gy + 3, w * 0.52, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(goalImg, gx - w / 2, gy - h, w, h);
+}
 
 function playerSprite(p) {
+  // BRICK WALL in action: while Tembok dives he wears his painted
+  // diving cut; his standing ready cut is the default.
+  if (p.team === 'home' && p.pos === 'keeper' && (p.dive || 0) > 0.02) {
+    const d = SPRITES['home-1-dive'];
+    if (d && d.ready) return d.img;
+  }
   // GOLDEN BICYCLE: while Si Pamer's kick flash burns he wears the
   // as-painted upside-down bicycle sprite; the rotated cut is his
   // general-play sprite.
@@ -198,7 +225,7 @@ function drawPlate(ctx) {
 
 function drawPlayer(ctx, g, p) {
   const [sx, sy] = project(p.x, p.y);
-  const h = spriteHeight(p.y) * (p.pos === 'keeper' ? 1.08 : 1);
+  const h = spriteHeight(p.y) * (p.pos === 'keeper' ? 1.24 : 1);
   const gs = groundScale(p.x, p.y);
   // Ground shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
@@ -213,13 +240,14 @@ function drawPlayer(ctx, g, p) {
     ctx.stroke();
   }
   const img = playerSprite(p);
+  const isDiveCut = img && SPRITES['home-1-dive'] && img === SPRITES['home-1-dive'].img;
   if (img) {
     // Sprite anchored at the feet, flipped by facing, squashed a touch
     // while diving.
     const wpx = h * (img.width / img.height);
     ctx.save();
     ctx.translate(sx, sy);
-    if (p.dive > 0) ctx.rotate(-0.7 * (p.diveDir || 1));
+    if (p.dive > 0 && !isDiveCut) ctx.rotate(-0.7 * (p.diveDir || 1));
     if (p.spinT > 0) {
       // WHIRLWIND LEGS: the sprite spins around its own centre.
       ctx.translate(0, -h / 2);
@@ -331,6 +359,7 @@ export function render(g, dt) {
   const ctx = g.ctx;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   drawPlate(ctx);
+  drawHomeGoal(ctx);
   const sorted = [...g.players].sort((a, b) => a.y - b.y);
   for (const p of sorted) drawPlayer(ctx, g, p);
   drawBall(ctx, g);
