@@ -259,7 +259,18 @@ function facingFlip(g, p, key) {
   else if (Math.abs(b.x - p.x) < 300 && Math.abs(b.y - p.y) < 300) tx = b.x;
   else tx = p.x + (Math.abs(p.vx || 0) > 5 ? p.vx : (p.team === 'home' ? 60 : -60));
   const wantRight = tx >= p.x;
-  return orient === 'R' ? !wantRight : wantRight;
+  // Sticky facing with hysteresis (Ndoro's flicker fix, 8 Dec): the
+  // target computation above is unchanged, but the flip only APPLIES
+  // on a clear 24-unit crossing, and after any turn the facing locks
+  // for 0.25s of world time — a defender chasing or overshooting the
+  // carrier no longer strobes left/right frame by frame.
+  if (p.faceRight === undefined) p.faceRight = wantRight;
+  else if (wantRight !== p.faceRight && Math.abs(tx - p.x) > 24
+    && g.world.time >= (p.faceLockT || 0)) {
+    p.faceRight = wantRight;
+    p.faceLockT = g.world.time + 0.25;
+  }
+  return orient === 'R' ? !p.faceRight : p.faceRight;
 }
 
 // --- camera (kept for API compatibility; the plate is a fixed frame) ----

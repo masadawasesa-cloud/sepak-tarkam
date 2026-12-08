@@ -45,7 +45,10 @@ function moveToward(p, tx, ty, speed, dt) {
   const s = Math.min(speed, d * 4);
   p.vx = ((tx - p.x) / d) * s;
   p.vy = ((ty - p.y) / d) * s;
-  p.facing = Math.atan2(p.vy, p.vx);
+  // Sticky facing (same rule as the render): only a real movement
+  // direction (>20 units/s) may turn the player; sub-threshold drift
+  // keeps the previous facing instead of jittering it every frame.
+  if (Math.hypot(p.vx, p.vy) > 20) p.facing = Math.atan2(p.vy, p.vx);
 }
 
 function clampPitch(p) {
