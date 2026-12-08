@@ -220,14 +220,14 @@ const NUMRECT = {
   'home-1': [0.34, 0.28, 0.46, 0.44], 'home-4': [0.36, 0.28, 0.54, 0.46],
   'home-7': [0.48, 0.40, 0.62, 0.54], 'home-8': [0.34, 0.28, 0.48, 0.46],
   'home-9': [0.42, 0.31, 0.57, 0.49], 'away-3': [0.38, 0.35, 0.52, 0.52],
-  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.42, 0.285, 0.62, 0.43],
+  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.485, 0.34, 0.665, 0.49],
   'away-11': [0.40, 0.31, 0.57, 0.47],
 };
 
 // Per-sprite height compensation: Si Pamer's painted runner leans
 // diagonally, so at equal box height his body reads ~2/3 of a
 // teammate's. 1.25 puts him in the same ±120px band at his depth.
-const SPRITE_SCALE = { 'away-10': 1.25 };
+const SPRITE_SCALE = {};
 
 function playerSpriteKey(p) {
   if (p.team === 'home' && p.pos === 'keeper' && (p.dive || 0) > 0.02) {
