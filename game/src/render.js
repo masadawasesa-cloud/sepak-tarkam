@@ -214,13 +214,13 @@ function playerSprite(p) {
 // fractions of the sprite box) whenever a sprite is flipped.
 const ORIENT = {
   'home-1': 'L', 'home-4': 'R', 'home-7': 'R', 'home-8': 'R', 'home-9': 'R',
-  'away-1': 'F', 'away-3': 'R', 'away-5': 'R', 'away-10': 'L', 'away-11': 'R',
+  'away-1': 'F', 'away-3': 'R', 'away-5': 'R', 'away-10': 'R', 'away-11': 'R',
 };
 const NUMRECT = {
   'home-1': [0.34, 0.28, 0.46, 0.44], 'home-4': [0.36, 0.28, 0.54, 0.46],
   'home-7': [0.48, 0.40, 0.62, 0.54], 'home-8': [0.34, 0.28, 0.48, 0.46],
   'home-9': [0.42, 0.31, 0.57, 0.49], 'away-3': [0.38, 0.35, 0.52, 0.52],
-  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.36, 0.31, 0.57, 0.49],
+  'away-5': [0.45, 0.40, 0.60, 0.55], 'away-10': [0.42, 0.285, 0.62, 0.43],
   'away-11': [0.40, 0.31, 0.57, 0.47],
 };
 
